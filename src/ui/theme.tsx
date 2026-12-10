@@ -1,0 +1,300 @@
+import React, { createContext, useContext, useState, useEffect } from "react";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+  StyleSheet,
+  type ViewStyle,
+} from "react-native";
+import {
+  paletteFor,
+  readableOn,
+  type StorePalette,
+} from "../domain/appearance";
+const StoreColors = createContext<StorePalette | null>(null);
+export function StoreTheme({
+  palette,
+  children,
+}: React.PropsWithChildren<{ palette: StorePalette }>) {
+  return (
+    <StoreColors.Provider value={paletteFor(palette)}>
+      {children}
+    </StoreColors.Provider>
+  );
+}
+export const colors = {
+  bg: "#f8fafc",
+  surface: "#ffffff",
+  ink: "#13223b",
+  muted: "#69758a",
+  border: "#e7ecf2",
+  primary: "#1765f3",
+  light: "#edf3ff",
+  green: "#148266",
+};
+const ThemeContext = createContext({ dark: false, toggle: () => {} });
+export function ThemeProvider({ children }: React.PropsWithChildren) {
+  const [dark, setDark] = useState(false);
+  return (
+    <ThemeContext.Provider value={{ dark, toggle: () => setDark((v) => !v) }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+export function useTheme() {
+  const t = useContext(ThemeContext);
+  const palette = useContext(StoreColors);
+  if (palette)
+    return {
+      ...t,
+      c: {
+        ...colors,
+        bg: palette.background,
+        surface: palette.cards,
+        primary: palette.buttons,
+        ink: palette.text,
+        muted: palette.subtext,
+        border: palette.subtext + "30",
+        light: palette.buttons + "16",
+      },
+    };
+  return {
+    ...t,
+    c: t.dark
+      ? {
+          ...colors,
+          bg: "#0c1424",
+          surface: "#142037",
+          ink: "#edf3ff",
+          muted: "#a3b1c9",
+          border: "#293950",
+          light: "#1a3156",
+        }
+      : colors,
+  };
+}
+export function Txt({
+  children,
+  size = 14,
+  bold = false,
+  muted = false,
+  style,
+  ...props
+}: React.ComponentProps<typeof Text> & {
+  size?: number;
+  bold?: boolean;
+  muted?: boolean;
+}) {
+  const { c } = useTheme();
+  return (
+    <Text
+      {...props}
+      style={[
+        {
+          fontFamily: "system-ui",
+          color: muted ? c.muted : c.ink,
+          fontSize: size,
+          lineHeight: size * 1.5,
+          fontWeight: bold ? "700" : "400",
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+export function Button({
+  children,
+  onPress,
+  secondary = false,
+  disabled = false,
+  style,
+}: React.PropsWithChildren<{
+  onPress: () => void;
+  secondary?: boolean;
+  disabled?: boolean;
+  style?: ViewStyle;
+}>) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          paddingHorizontal: 15,
+          paddingVertical: 9,
+          minHeight: 40,
+          borderRadius: 8,
+          alignSelf: "flex-start",
+          maxWidth: "100%",
+          backgroundColor: secondary ? c.light : c.primary,
+          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        style,
+      ]}
+    >
+      <Txt
+        size={13}
+        bold
+        style={{ color: secondary ? c.primary : readableOn(c.primary) }}
+      >
+        {children}
+      </Txt>
+    </Pressable>
+  );
+}
+export function Field({
+  label,
+  ...props
+}: React.ComponentProps<typeof TextInput> & { label: string }) {
+  const { c } = useTheme();
+  return (
+    <View
+      style={{
+        gap: 5,
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 140,
+        maxWidth: "100%",
+      }}
+    >
+      <Txt size={12} bold>
+        {label}
+      </Txt>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={c.muted}
+        {...props}
+        style={[
+          {
+            backgroundColor: c.surface,
+            color: c.ink,
+            borderColor: c.border,
+            borderWidth: 1,
+            borderRadius: 8,
+            paddingHorizontal: 11,
+            paddingVertical: 8,
+            fontSize: 16,
+            minHeight: 40,
+            width: "100%",
+          },
+          props.style,
+        ]}
+      />
+    </View>
+  );
+}
+export function Card({
+  children,
+  style,
+}: React.PropsWithChildren<{ style?: ViewStyle }>) {
+  const { c } = useTheme();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: c.surface,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: c.border,
+          padding: 18,
+          gap: 12,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function Row({
+  children,
+  style,
+}: React.PropsWithChildren<{ style?: ViewStyle }>) {
+  return (
+    <View
+      style={[
+        {
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 12,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function Page({ children }: React.PropsWithChildren) {
+  const { c } = useTheme();
+  const compact = useCompact();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={{
+        padding: compact ? 16 : 28,
+        paddingBottom: 60,
+        alignItems: "center",
+      }}
+    >
+      <View style={{ width: "100%", maxWidth: 1160, gap: compact ? 24 : 32 }}>
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+export function Badge({ children }: React.PropsWithChildren) {
+  const { c } = useTheme();
+  return (
+    <View
+      style={{
+        backgroundColor: c.light,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 30,
+        alignSelf: "flex-start",
+      }}
+    >
+      <Txt size={12} bold style={{ color: c.primary }}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+export function Notice({
+  message,
+  error = false,
+}: {
+  message: string;
+  error?: boolean;
+}) {
+  if (!message) return null;
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        padding: 14,
+        borderRadius: 10,
+        backgroundColor: error ? "#fff0f0" : "#e8f7f0",
+      }}
+    >
+      <Txt style={{ color: error ? "#a42236" : "#116448" }}>{message}</Txt>
+    </View>
+  );
+}
+export function useCompact() {
+  const { width } = useWindowDimensions();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return !mounted || width < 800;
+}

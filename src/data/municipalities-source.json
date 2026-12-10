@@ -1,0 +1,5 @@
+{
+  "source": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome",
+  "retrieved": "2026-12-10",
+  "records": 5571
+}

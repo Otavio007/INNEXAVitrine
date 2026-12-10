@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "INNEXA Vitrine",
+    "slug": "innexa-vitrine",
+    "scheme": "innexavitrine",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "output": "server",
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router", "expo-status-bar"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

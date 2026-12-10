@@ -1,0 +1,200 @@
+import React, { useState } from "react";
+import { Modal, View, ScrollView } from "react-native";
+import { rpc } from "../lib/supabase";
+import { Card, Txt, Row, Field, Button, Notice, useTheme } from "./theme";
+type Data = Record<string, any>;
+export function OrderEditor({
+  order,
+  products,
+  onClose,
+  onSaved,
+}: {
+  order: Data;
+  products: Data[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { c } = useTheme();
+  const [lines, setLines] = useState<Data[]>(
+    order.order_items.map((i: Data) => ({
+      key: i.id,
+      productId: i.product_id,
+      variantId: i.variant_id,
+      quantity: String(i.quantity),
+      addonIds: i.order_item_addons.map((a: Data) => a.option_id),
+      note: i.note,
+    })),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  function edit(index: number, key: string, value: unknown) {
+    setLines((ls) =>
+      ls.map((l, i) => (i === index ? { ...l, [key]: value } : l)),
+    );
+  }
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await rpc("edit_confirmed_order", {
+        order_ref: order.id,
+        expected_version: order.version,
+        lines: lines.map((l) => ({ ...l, quantity: Number(l.quantity) })),
+      });
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal transparent animationType="slide" onRequestClose={onClose}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#091528aa",
+          padding: 20,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <ScrollView
+          style={{
+            maxWidth: 760,
+            width: "100%",
+            maxHeight: "96%",
+            backgroundColor: c.surface,
+            borderRadius: 20,
+          }}
+          contentContainerStyle={{ padding: 24, gap: 18 }}
+        >
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold size={23}>
+              Editar {order.reference}
+            </Txt>
+            <Button secondary onPress={onClose}>
+              Fechar
+            </Button>
+          </Row>
+          <Notice message="O total será recalculado com os preços atuais. O estoque será ajustado apenas pela diferença. A alteração ficará no histórico." />
+          {lines.map((line, index) => {
+            const p = products.find((p) => p.id === line.productId);
+            return (
+              <Card key={line.key}>
+                <Row style={{ justifyContent: "space-between" }}>
+                  <Txt bold>{p?.name ?? "Produto"}</Txt>
+                  <Button
+                    secondary
+                    onPress={() =>
+                      setLines(lines.filter((_, i) => i !== index))
+                    }
+                  >
+                    Remover
+                  </Button>
+                </Row>
+                <Field
+                  label="Quantidade"
+                  value={line.quantity}
+                  onChangeText={(v) => edit(index, "quantity", v)}
+                  keyboardType="number-pad"
+                />
+                {!!p?.product_variants.length && (
+                  <Row>
+                    {p.product_variants.map((v: Data) => (
+                      <Button
+                        key={v.id}
+                        secondary={line.variantId !== v.id}
+                        onPress={() => edit(index, "variantId", v.id)}
+                      >
+                        {v.name}
+                      </Button>
+                    ))}
+                  </Row>
+                )}
+                {p?.product_addon_groups.map((pg: Data) => {
+                  const g = pg.addon_groups;
+                  return (
+                    <View key={g.id} style={{ gap: 8 }}>
+                      <Txt bold>
+                        {g.name} ({g.minimum}–{g.maximum})
+                      </Txt>
+                      <Row>
+                        {g.addon_options
+                          .filter((a: Data) => a.available)
+                          .map((a: Data) => (
+                            <Button
+                              key={a.id}
+                              secondary={!line.addonIds.includes(a.id)}
+                              onPress={() =>
+                                edit(
+                                  index,
+                                  "addonIds",
+                                  line.addonIds.includes(a.id)
+                                    ? line.addonIds.filter(
+                                        (id: string) => id !== a.id,
+                                      )
+                                    : g.maximum === 1
+                                      ? [
+                                          ...line.addonIds.filter(
+                                            (id: string) =>
+                                              !g.addon_options.some(
+                                                (o: Data) => o.id === id,
+                                              ),
+                                          ),
+                                          a.id,
+                                        ]
+                                      : [...line.addonIds, a.id],
+                                )
+                              }
+                            >
+                              {a.name}
+                            </Button>
+                          ))}
+                      </Row>
+                    </View>
+                  );
+                })}
+                <Field
+                  label="Observações"
+                  value={line.note}
+                  onChangeText={(v) => edit(index, "note", v)}
+                />
+              </Card>
+            );
+          })}
+          <Button secondary onPress={() => setChoosing(!choosing)}>
+            ＋ Adicionar produto
+          </Button>
+          {choosing &&
+            products.map((p) => (
+              <Button
+                key={p.id}
+                secondary
+                onPress={() => {
+                  setLines([
+                    ...lines,
+                    {
+                      key: `new-${Date.now()}`,
+                      productId: p.id,
+                      quantity: String(p.minimum_quantity),
+                      addonIds: [],
+                      note: "",
+                    },
+                  ]);
+                  setChoosing(false);
+                }}
+              >
+                {p.name}
+              </Button>
+            ))}
+          <Notice message={error} error />
+          <Button disabled={busy || !lines.length} onPress={save}>
+            {busy ? "Salvando…" : "Confirmar alteração"}
+          </Button>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}

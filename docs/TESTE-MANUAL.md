@@ -1,0 +1,51 @@
+# Teste da INNEXA Vitrine
+
+Ambiente local: http://localhost:8088. O computador deve permanecer ligado e o servidor em execução. Este endereço funciona no próprio computador; não é uma publicação na Vercel.
+
+## Explorar sem cadastro
+
+- Cardápio: http://localhost:8088/s/casa-do-cafe
+- Catálogo: http://localhost:8088/s/atelier-urbano
+
+As demonstrações são fictícias. Adicione produtos, escolha opções e simule a solicitação. Elas não gravam pedidos reais nem enviam mensagens. Confira busca, categorias, detalhes e carrinho.
+
+## Testar sua própria loja
+
+1. Entre em http://localhost:8088/auth e use seu cadastro, ou abra http://localhost:8088/signup para criar conta. Informe nome, email, WhatsApp e senha, e pesquise e selecione uma cidade da lista; o CNPJ é opcional. A confirmação de email foi desativada pelo proprietário: o cadastro deve abrir diretamente o painel.
+2. Crie a empresa e a primeira loja. Informe um WhatsApp seu para conferir os links. No endereço, busque o CEP e confira rua, bairro, cidade e UF; complete o número e, se necessário, o complemento. Para mudar a cidade, pesquise e selecione o município correto; a UF é preenchida automaticamente. Rua e bairro continuam editáveis.
+3. Cadastre um produto com nome, descrição, preço e foto. Publique a loja e o produto.
+4. Abra “Ver loja”, busque o produto e confira foto, descrição e preço. Volte ao painel para editar e confira a atualização.
+5. Faça uma solicitação pela vitrine da sua loja. Ao continuar para o WhatsApp, o pedido já deve existir no painel. Abrir o link não comprova envio da mensagem; você decide se deseja enviá-la.
+6. No painel, marque como recebida, confirme e avance até concluída. Acompanhe o histórico. Para estoque controlado, a baixa ocorre na confirmação, nunca ao iniciar a solicitação.
+7. Cancele outro pedido confirmado e escolha os itens que devem voltar ao estoque. Repetir o cancelamento não deve repor novamente.
+
+## Recursos por plano
+
+O plano gratuito permite testar o fluxo básico. Estoque controlado, variações, adicionais e múltiplas lojas exigem um plano compatível; preços por quantidade exigem Business. Não existe contratação durante esta rodada de testes. Não altere limites ou permissões diretamente pelo navegador para contornar o plano.
+
+A tela de assinatura deve informar que a cobrança está desativada. Não são iniciados pagamentos ou assinaturas pelo sistema enquanto `BILLING_ENABLED=false`.
+
+## Conferências adicionais
+
+- Cidades: digite “AMERICANA” e selecione “Americana — SP”. O cadastro deve salvar o código 3501608 e a grafia oficial. Digitar apenas “americna”, sem selecionar uma opção, não deve permitir concluir o cadastro. Municípios com o mesmo nome são distinguidos pela UF e pelo código.
+- Modelo: Comércio usa uma grade de produtos com fotos em destaque (duas colunas no celular). Alimentação usa uma lista por categoria, com descrição, preço e foto menor à direita. Ambos mantêm a paleta, banner, logo, detalhes e carrinho. Salve a alteração e confira o novo visual da vitrine.
+
+- Logo: em Lojas → Aparência, use “Enviar logo”. A imagem é salva imediatamente; não é preciso salvar as cores para publicá-la. PNG transparente é recomendado; JPEG e WebP também são aceitos, até 2 MB. Confira a imagem ao lado do nome da loja no celular e computador. “Trocar logo” substitui a anterior; “Remover logo” pede confirmação e mantém o nome visível.
+
+- Aparência: em Lojas, escolha as cinco cores no seletor visual ou digite o hexadecimal. Use “Salvar aparência”. Esta ação preserva os dados e horários salvos na loja.
+- Banners: nos planos com personalização, envie até cinco imagens horizontais de até 2 MB, ordene e salve a aparência. Confira a rotação automática, transição suave e bolinhas clicáveis no topo. Nome e horários aparecem sobre o degradê da cor dos cards; sem banners novos, a capa anterior continua disponível.
+
+- Fotos: ao editar, mude a ordem; a primeira é a capa. Salve e confira na vitrine. Uma foto removida sai do cadastro compartilhado de todas as lojas.
+- Variações: torne uma combinação indisponível na loja selecionada e confira a vitrine.
+- Adicionais: marque uma opção como indisponível ou retire um grupo do produto. Retirar o vínculo não apaga o grupo nem históricos de pedidos.
+- Faixas de preço: adicione e depois remova uma faixa; salve a cada mudança e confira o cálculo no carrinho.
+- Busca: procure por SKU no painel e por referência ou cliente nos pedidos. Os filtros de pedidos se aplicam às últimas 100 solicitações carregadas.
+- Desativação: use somente uma conta de teste. O acesso da empresa e da equipe será bloqueado; os dados serão preservados. A recuperação exige um administrador, não acontece pelo login comum.
+
+## Reiniciar o ambiente
+
+Na pasta do projeto, execute `npm run build` e depois `npm run preview`. Caso a porta 8088 esteja ocupada, encerre somente a execução anterior deste projeto. As chaves permanecem no `.env` local e não devem ser enviadas por mensagem ou incluídas no GitHub.
+
+## Antes de vender
+
+Esta versão é destinada à validação. A lista atual de pendências está em `docs/STATUS.md`, incluindo email, permissões específicas, administração, publicação, backup e revisão legal. Mercado Pago permanece fora desta rodada por decisão do proprietário.

@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+.vercel/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+backups/
+.npm-cache/
+
+# Local test captures and reports
+qa/

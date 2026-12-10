@@ -1,0 +1,8 @@
+node_modules
+.npm-cache
+dist
+.expo
+supabase/schema.sql
+package-lock.json
+qa
+.env*

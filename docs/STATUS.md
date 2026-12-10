@@ -1,0 +1,64 @@
+# Estado do desenvolvimento
+
+Versão de desenvolvimento 0.1, em 10 de dezembro de 2026. O plano foi aprovado; a implementação comercial completa ainda não está concluída.
+
+## Implementado e verificado
+
+- Compilação Expo Web com renderização no servidor e adaptador de Vercel.
+- Landing page, demonstração de cardápio e catálogo, busca, categorias, opções obrigatórias e carrinho em computador e celular.
+- Supabase real conectado com chave pública e chave privada separadas. Nenhuma chave privada configurada foi encontrada nos arquivos públicos da compilação verificada.
+- Migrações SQL, estrutura consolidada e recriação em banco local vazio.
+- Autenticação com contas temporárias confirmadas, leitura do painel e relações do PostgREST verificadas no serviço real.
+- Isolamento entre organizações, bloqueio de mutação sem permissão e confirmação concorrente da última unidade no Supabase real.
+- Solicitação salva antes do link de WhatsApp; repetição da mesma referência não duplica o pedido nem reserva estoque.
+- Cancelamento com seleção de reposição e proteção contra devolução repetida.
+- Edição de pedido confirmado com controle de versão, histórico e movimentação apenas da diferença, verificada no banco local.
+- Criação de categoria e leitura de relatórios pela interface autenticada.
+- Upload autenticado de imagem e entrega pública condicionada à publicação do produto, verificados pelos endpoints locais com o Supabase real.
+- Configuração de planos editável somente por administrador e exposição pública apenas dos planos ativos, verificadas no banco local.
+- Migração 011 aplicada no Supabase com autorização. Desativação bloqueia proprietário e equipe, preserva produtos e impede reativação pelo próprio usuário; recuperação pelo servidor verificada com contas temporárias no banco real.
+- Migração 012 aplicada no Supabase: edição da ordem/capa das fotos, disponibilidade de variações por loja, retirada de grupos de adicionais e exclusão explícita das faixas de quantidade. Alterações de catálogo são transacionais; listas de fotos duplicadas ou desatualizadas são rejeitadas.
+- Painel autenticado: edição de produto e remoção de faixa de preço verificadas no navegador com o Supabase real, incluindo abertura do editor em tela de 390 px.
+- Cobrança mantida desativada: tela informa a condição, botões de contratação ficam inativos e os endpoints de contratação e webhook recusam processamento financeiro.
+- Busca por nome/SKU/categoria nos produtos e por referência/cliente/status nas últimas 100 solicitações.
+- Componentes mais compactos: campos e botões de aproximadamente 40 px, cartões com bordas discretas, espaçamentos menores e apresentação adaptada ao celular.
+- Cadastro direto em `/signup`, com nome, email, WhatsApp, cidade e senha obrigatórios; CNPJ opcional. Os dados adicionais ficam no `user_metadata` do Supabase Auth, separados de permissões e plano. O WhatsApp é reaproveitado nos primeiros passos da loja e os dados aparecem no perfil.
+- Cadastro validado em 360, 390 e 1440 px, incluindo obrigatoriedade, CNPJ vazio, dimensões dos controles, ausência de rolagem horizontal e envio dos dados normalizados. O envio de cadastro foi interceptado no teste: nenhum email ou nova conta real foi criado nesta conferência.
+- Migrações 013 e 014 aplicadas: cinco cores por loja, banners e endereço estruturado. Salvar a aparência não sobrescreve nome, endereço, horários ou outras configurações.
+- Vitrine com banner rotativo, degradê na cor dos cards, nome e horários sobre a área colorida, bolinhas discretas clicáveis e transição suave. Controle de pausa removido a pedido do proprietário. A paleta se aplica aos cards, busca, detalhes e carrinho; o texto dos botões usa contraste automático.
+- Endereço com CEP, rua, número, complemento, bairro, cidade e UF; consulta via ViaCEP, com preenchimento manual quando a consulta falha. O complemento é opcional.
+- Cadastro público real com contas temporárias retornou sessão imediatamente e preservou os dados adicionais sem confirmação de email. Painel validado com upload de banner, gravação das cinco cores e endereço separado; a consulta de CEP foi simulada com resposta controlada para não depender do serviço externo no teste.
+- Navegação do banner verificada em 390 e 1440 px; degradê e horários inspecionados visualmente. Os 25 testes locais passaram.
+- Conta do proprietário liberada manualmente no Business para testes, com registro de auditoria. Nenhuma assinatura, recorrência ou cobrança criada; Mercado Pago permanece desativado. Limites do Business continuam válidos.
+- Migração 015 aplicada: arquivos de logo separados dos banners por tipo e incluídos na quota compartilhada. Logo disponível também no plano gratuito, com alteração restrita a quem pode configurar a loja.
+- Painel em Lojas → Aparência permite enviar, trocar e remover a logo. PNG, JPEG e WebP de até 2 MB; PNG transparente preservado. Vitrine exibe a imagem ao lado do nome em 44 px no celular e 52 px no computador, com proporção preservada e ocultação da imagem se falhar.
+- Logo validada no Supabase real por meio da interface: envio, substituição, remoção, limpeza do arquivo anterior e bloqueio de outra conta. Exibição inspecionada em 390 e 1440 px. Os 26 testes locais passaram; registros e arquivos temporários foram removidos.
+- Migração 016 aplicada e referência de 5.571 municípios do IBGE carregada no Supabase, com a mesma lista embutida no aplicativo. Cadastro e endereço da loja exigem seleção de cidade padronizada; são salvos nome oficial, UF e código do município. A busca ignora caixa e acentos; grafia inexistente não é aceita como nova cidade.
+- Busca por CEP resolve o município na mesma referência; o estado é preenchido pela cidade selecionada. No banco, o endereço é validado e normalizado antes de montar sua versão de apresentação. A lista de referência está incluída na migração e no SQL consolidado para restauração.
+- Comércio e Alimentação agora possuem visuais distintos: catálogo em grade com fotos maiores e cardápio em lista por categorias, com miniaturas à direita. Os dois preservam as cinco cores do lojista, logo, banners, detalhes e carrinho. Classificação e escolha de layout são salvas ao editar a loja.
+- Novos layouts inspecionados em 390 e 1440 px. Testes do navegador passaram para categorias, busca, opções obrigatórias, preços e carrinho; grade do catálogo mantém múltiplas colunas e não gera rolagem horizontal na página.
+
+Os testes reais usam dados temporários identificados e os removem ao final. Não foram enviadas mensagens, emails ou cobranças.
+
+## Implementado, com validação adicional necessária
+
+- Campos de moeda, idioma, horário, entrega, retirada e mensagem personalizada de WhatsApp. Conferir todos os cenários pela interface após a última compilação.
+- Galeria com várias fotos, seleção, remoção autenticada e ordenação manual. A ordenação foi verificada em teste transacional local; ampliar a conferência visual com várias fotos reais.
+- Cadastro compartilhado, preço e estoque por loja, variações, adicionais e faixas de quantidade. Ampliar a verificação com várias lojas e combinações de permissões.
+- Equipe com acesso individual, convite por email e revogação. Convites e recuperação de senha exigem homologação do envio de email. A edição apenas do cadastro compartilhado, sem permissão de preços da loja, ainda requer ajuste de interface e contrato de acesso.
+- Planos, cotas, ciclo de assinatura, mudanças de plano e sete dias de tolerância têm regras e testes locais. A integração financeira não foi homologada no Mercado Pago.
+- Painel geral possui indicadores iniciais, bloqueio de organizações e configuração de planos. As telas detalhadas de usuários, pagamentos e auditoria ainda precisam ser completadas.
+
+## Antes do lançamento comercial
+
+1. Concluir os pontos de interface e permissões acima e revisar a internacionalização de todo o painel. A vitrine e a página comercial têm base em português, inglês e espanhol; ainda há textos administrativos apenas em português.
+2. Homologar o fluxo completo de desativação pela interface e o cancelamento de uma recorrência de teste no Mercado Pago. A regra já implementada preserva os dados e permite recuperação administrativa, sem reiniciar cobranças automaticamente.
+3. A confirmação de email foi desativada pelo proprietário e verificada na configuração pública do Supabase. Cadastro entra direto quando recebe a sessão. Homologar recuperação e convite com SMTP configurado e os redirecionamentos finais.
+4. Configurar Mercado Pago de teste e validar pagamentos, notificações, repetição, renovação, cancelamento e mudança de valor. Manter `BILLING_ENABLED=false` e `BILLING_PLAN_CHANGES_ENABLED=false` até a conclusão.
+5. Publicar e agendar a reconciliação de assinaturas. Testar o vencimento e o fim da tolerância no ambiente hospedado.
+6. Completar a separação das consultas de interface em repositórios para facilitar substituição futura do provedor, além do SQL e dos procedimentos já documentados.
+7. Configurar e demonstrar backup e restauração de banco, autenticação e arquivos em ambiente separado. O SQL estrutural não contém dados reais nem os arquivos do Storage.
+8. Validar volume representativo dos planos, paginação, armazenamento total, acessibilidade, QR code e comportamento com conexão interrompida.
+9. Concluir a revisão dos textos legais e os dados do fornecedor, verificar a hospedagem comercial elegível e publicar o projeto próprio na Vercel.
+
+A lista de pendências mantém o escopo completo acordado. As etapas internas não autorizam vender uma versão incompleta como se estivesse finalizada.

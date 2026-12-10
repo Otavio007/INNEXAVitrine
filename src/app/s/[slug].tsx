@@ -1,0 +1,752 @@
+import React, { useEffect, useState } from "react";
+import {
+  Image,
+  View,
+  Pressable,
+  Modal,
+  ScrollView,
+  Linking,
+} from "react-native";
+import Head from "expo-router/head";
+import { useLoaderData, router, type ErrorBoundaryProps } from "expo-router";
+import { fetchShop } from "../../lib/supabase";
+import { useLocale, LocaleProvider } from "../../lib/i18n";
+import {
+  Page,
+  Row,
+  Txt,
+  Button,
+  Card,
+  Field,
+  Badge,
+  Notice,
+  useCompact,
+  useTheme,
+  StoreTheme,
+} from "../../ui/theme";
+import {
+  money,
+  quoteCart,
+  quoteLine,
+  whatsappLink,
+  type Product,
+  type CartLine,
+} from "../../domain/commerce";
+import type { Shop } from "../../data/demo";
+import { paletteFor, readableOn } from "../../domain/appearance";
+import { StoreProducts } from "../../ui/StoreProducts";
+import { StoreBanner } from "../../ui/StoreBanner";
+import { ProductPhoto } from "../../ui/ProductPhoto";
+
+export async function loader(
+  _request: unknown,
+  params: Record<string, string | string[]>,
+) {
+  return { shop: await fetchShop(String(params.slug)) };
+}
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <Page>
+      <Card>
+        <Txt>Não foi possível carregar a vitrine.</Txt>
+        <Button onPress={retry}>Tentar novamente</Button>
+      </Card>
+    </Page>
+  );
+}
+export default function StoreRoute() {
+  const { shop } = useLoaderData<typeof loader>();
+  if (!shop)
+    return (
+      <Page>
+        <Txt size={30} bold>
+          Vitrine indisponível
+        </Txt>
+        <Button onPress={() => router.push("/")}>INNEXA Vitrine</Button>
+      </Page>
+    );
+  return (
+    <LocaleProvider
+      key={shop.id}
+      initialLanguage={
+        shop.locale === "en" ? "en" : shop.locale === "es" ? "es" : "pt"
+      }
+    >
+      <StoreTheme palette={paletteFor(shop.palette, shop.color)}>
+        <Storefront shop={shop} />
+      </StoreTheme>
+    </LocaleProvider>
+  );
+}
+function Storefront({ shop }: { shop: Shop }) {
+  const { t, lang, setLang } = useLocale();
+  const { c } = useTheme();
+  const compact = useCompact();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [quantity, setQuantity] = useState("1");
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [variant, setVariant] = useState("");
+  const [addons, setAddons] = useState<string[]>([]);
+  const [itemNote, setItemNote] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [basket, setBasket] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [buyer, setBuyer] = useState("");
+  const [address, setAddress] = useState("");
+  const [fulfillment, setFulfillment] = useState(
+    shop.pickup ? "pickup" : "delivery",
+  );
+  const [note, setNote] = useState("");
+  const [payment, setPayment] = useState("");
+  const [requestKey, setRequestKey] = useState("");
+  const [wa, setWa] = useState("");
+  useEffect(() => {
+    if (!shop.demo)
+      fetch("/api/analytics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: shop.id, event: "store_view" }),
+      }).catch(() => {});
+  }, [shop.id]);
+  const categories = [...new Set(shop.products.map((p) => p.category))];
+  const visible = shop.products.filter(
+    (p) =>
+      (!category || p.category === category) &&
+      `${p.name} ${p.description}`.toLowerCase().includes(search.toLowerCase()),
+  );
+  let quote: ReturnType<typeof quoteCart> | null = null;
+  try {
+    if (cart.length) quote = quoteCart(shop.products, cart);
+  } catch {}
+  const fmt = (v: number) => money(v, shop.currency, shop.locale);
+  function open(p: Product) {
+    if (!shop.demo)
+      fetch("/api/analytics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: shop.id,
+          event: "product_view",
+          productId: p.id,
+        }),
+      }).catch(() => {});
+    setSelected(p);
+    setPhotoIndex(0);
+    setQuantity(String(p.minimum));
+    setVariant("");
+    setAddons([]);
+    setItemNote("");
+    setError("");
+  }
+  function add() {
+    if (!selected) return;
+    try {
+      const line: CartLine = {
+        key: `${Date.now()}-${Math.random()}`,
+        productId: selected.id,
+        quantity: Number(quantity),
+        variantId: variant || undefined,
+        addonIds: addons,
+        note: itemNote,
+      };
+      quoteCart(shop.products, [...cart, line]);
+      setCart([...cart, line]);
+      setSelected(null);
+      setWa("");
+      setRequestKey("");
+      setNotice("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function submit() {
+    setError("");
+    setNotice("");
+    if (shop.demo) {
+      setNotice(t.demoDone);
+      return;
+    }
+    if (!buyer.trim()) {
+      setError(t.buyer);
+      return;
+    }
+    setBusy(true);
+    try {
+      const key = requestKey || crypto.randomUUID();
+      setRequestKey(key);
+      const response = await fetch("/api/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: shop.id,
+          key,
+          buyer: { name: buyer, note, address, fulfillment, payment },
+          lines: cart,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || t.error);
+      setWa(data.whatsappUrl);
+      setNotice(t.sent);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Page>
+        <Head>
+          <title>
+            {shop.name} — {shop.segment === "food" ? t.menu : t.catalogue}
+          </title>
+          <meta name="description" content={shop.description} />
+          {(!shop.seo || shop.demo) && (
+            <meta name="robots" content="noindex,nofollow" />
+          )}
+        </Head>
+        <Row style={{ justifyContent: "space-between" }}>
+          <Pressable accessibilityRole="link" onPress={() => router.push("/")}>
+            <Txt bold size={17}>
+              innexa{" "}
+              <Txt muted size={14}>
+                / {shop.segment === "food" ? t.menu : t.catalogue}
+              </Txt>
+            </Txt>
+          </Pressable>
+          <Row>
+            <Pressable
+              onPress={() =>
+                setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
+              }
+            >
+              <Txt size={12} bold>
+                {lang.toUpperCase()} ↻
+              </Txt>
+            </Pressable>
+          </Row>
+        </Row>
+        {shop.demo && <Badge>{t.demoLabel}</Badge>}
+        <StoreBanner shop={shop} />
+        <Field
+          label={
+            shop.segment === "food"
+              ? lang === "pt"
+                ? "Buscar no cardápio"
+                : lang === "es"
+                  ? "Buscar en el menú"
+                  : "Search the menu"
+              : t.search
+          }
+          value={search}
+          onChangeText={setSearch}
+          placeholder="⌕"
+        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <Row style={{ flexWrap: "nowrap" }}>
+            {["", ...categories].map((name) =>
+              shop.segment === "food" ? (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: category === name }}
+                  onPress={() => setCategory(name)}
+                  style={{
+                    paddingHorizontal: 13,
+                    paddingVertical: 10,
+                    borderBottomWidth: 2,
+                    borderBottomColor:
+                      category === name ? c.primary : "transparent",
+                  }}
+                >
+                  <Txt
+                    size={13}
+                    bold={category === name}
+                    style={{ color: category === name ? c.primary : c.muted }}
+                  >
+                    {name || t.all}
+                  </Txt>
+                </Pressable>
+              ) : (
+                <Button
+                  key={name}
+                  secondary={category !== name}
+                  onPress={() => setCategory(name)}
+                >
+                  {name || t.all}
+                </Button>
+              ),
+            )}
+          </Row>
+        </ScrollView>
+        <StoreProducts
+          products={visible}
+          food={shop.segment === "food"}
+          formatPrice={fmt}
+          onOpen={open}
+        />
+        {!visible.length && <Txt muted>{t.empty}</Txt>}
+        {!shop.demo && (
+          <Button
+            secondary
+            onPress={() =>
+              Linking.openURL(
+                whatsappLink(
+                  shop.whatsapp,
+                  "Olá! Gostaria de mais informações.",
+                ),
+              )
+            }
+          >
+            WhatsApp
+          </Button>
+        )}
+        {shop.brand && (
+          <Pressable onPress={() => router.push("/")}>
+            <Txt muted size={12} style={{ textAlign: "center" }}>
+              {t.powered} ↗
+            </Txt>
+          </Pressable>
+        )}
+        <Modal
+          transparent
+          visible={!!selected}
+          animationType="fade"
+          onRequestClose={() => setSelected(null)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#09152899",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: compact ? 12 : 32,
+            }}
+          >
+            <ScrollView
+              style={{
+                maxWidth: 680,
+                width: "100%",
+                maxHeight: "94%",
+                backgroundColor: c.surface,
+                borderRadius: 22,
+              }}
+              contentContainerStyle={{ padding: 24, gap: 18 }}
+            >
+              {selected && (
+                <>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <Badge>{selected.category}</Badge>
+                    <Button secondary onPress={() => setSelected(null)}>
+                      {t.close} ×
+                    </Button>
+                  </Row>
+                  <ProductPhoto
+                    uri={selected.images[photoIndex]}
+                    label={selected.name}
+                    style={{
+                      height: compact ? 220 : 320,
+                      width: "100%",
+                      borderRadius: 14,
+                    }}
+                  />
+                  {selected.images.length > 1 && (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                    >
+                      <Row>
+                        {selected.images.map((uri, index) => (
+                          <Pressable
+                            key={uri}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Foto ${index + 1}: ${selected.name}`}
+                            onPress={() => setPhotoIndex(index)}
+                            style={{
+                              borderWidth: 2,
+                              borderColor:
+                                index === photoIndex
+                                  ? c.primary
+                                  : "transparent",
+                              borderRadius: 10,
+                              padding: 2,
+                            }}
+                          >
+                            <ProductPhoto
+                              uri={uri}
+                              label={`${selected.name} ${index + 1}`}
+                              style={{ width: 65, height: 65, borderRadius: 6 }}
+                            />
+                          </Pressable>
+                        ))}
+                      </Row>
+                    </ScrollView>
+                  )}
+                  <Txt size={30} bold>
+                    {selected.name}
+                  </Txt>
+                  <Txt muted>{selected.description}</Txt>
+                  <Txt size={24} bold>
+                    {selected.inquiry
+                      ? t.inquiry
+                      : fmt(selected.salePrice ?? selected.price)}
+                  </Txt>
+                  {selected.leadTime && <Txt muted>{selected.leadTime}</Txt>}
+                  {selected.stockMode === "block" && shop.showStock && (
+                    <Txt muted>
+                      {t.stock}:{" "}
+                      {selected.variants.length
+                        ? (selected.variants.find((v) => v.id === variant)
+                            ?.stock ?? "—")
+                        : selected.stock}
+                    </Txt>
+                  )}
+                  {!!selected.variants.length && (
+                    <>
+                      <Txt bold>{t.choose}</Txt>
+                      <Row>
+                        {selected.variants.map((v) => (
+                          <Button
+                            key={v.id}
+                            secondary={variant !== v.id}
+                            disabled={!v.available || v.stock === 0}
+                            onPress={() => setVariant(v.id)}
+                          >
+                            {v.name}
+                            {v.price !== null ? ` · ${fmt(v.price)}` : ""}
+                          </Button>
+                        ))}
+                      </Row>
+                    </>
+                  )}
+                  {selected.groups.map((g) => (
+                    <View key={g.id} style={{ gap: 10 }}>
+                      <Txt bold>
+                        {g.name} {g.minimum > 0 ? `· ${t.required}` : ""} (
+                        {g.minimum}–{g.maximum})
+                      </Txt>
+                      {g.options.map((a) => (
+                        <Pressable
+                          key={a.id}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{
+                            checked: addons.includes(a.id),
+                            disabled: !a.available,
+                          }}
+                          disabled={!a.available}
+                          onPress={() =>
+                            setAddons((prev) =>
+                              prev.includes(a.id)
+                                ? prev.filter((id) => id !== a.id)
+                                : g.maximum === 1
+                                  ? [
+                                      ...prev.filter(
+                                        (id) =>
+                                          !g.options.some((o) => o.id === id),
+                                      ),
+                                      a.id,
+                                    ]
+                                  : [...prev, a.id],
+                            )
+                          }
+                          style={{
+                            padding: 14,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: addons.includes(a.id)
+                              ? c.primary
+                              : c.border,
+                          }}
+                        >
+                          <Row style={{ justifyContent: "space-between" }}>
+                            <Txt>
+                              {addons.includes(a.id) ? "☑" : "□"} {a.name}
+                            </Txt>
+                            <Txt muted>
+                              {a.price ? `+ ${fmt(a.price)}` : ""}
+                            </Txt>
+                          </Row>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ))}
+                  <Field
+                    label={t.quantity}
+                    value={quantity}
+                    onChangeText={setQuantity}
+                    keyboardType="number-pad"
+                  />
+                  <Field
+                    label={t.note}
+                    value={itemNote}
+                    onChangeText={setItemNote}
+                    maxLength={500}
+                  />
+                  <Notice message={error} error />
+                  <Button disabled={!selected.available} onPress={add}>
+                    {t.add} →
+                  </Button>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </Modal>
+        <Modal
+          transparent
+          visible={basket}
+          animationType="slide"
+          onRequestClose={() => setBasket(false)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#09152899",
+              alignItems: "flex-end",
+            }}
+          >
+            <ScrollView
+              style={{
+                width: "100%",
+                maxWidth: 560,
+                backgroundColor: c.surface,
+              }}
+              contentContainerStyle={{
+                padding: 24,
+                gap: 20,
+                paddingBottom: 60,
+              }}
+            >
+              <Row style={{ justifyContent: "space-between" }}>
+                <Txt size={27} bold>
+                  {t.cart}
+                </Txt>
+                <Button secondary onPress={() => setBasket(false)}>
+                  {t.close} ×
+                </Button>
+              </Row>
+              {!cart.length && <Txt muted>{t.empty}</Txt>}
+              {cart.map((line) => {
+                const p = shop.products.find((p) => p.id === line.productId)!;
+                let q;
+                try {
+                  q = quoteLine(p, line);
+                } catch {}
+                return (
+                  <Card key={line.key} style={{ padding: 16 }}>
+                    <Row style={{ alignItems: "flex-start" }}>
+                      <ProductPhoto
+                        uri={p.images[0]}
+                        label={p.name}
+                        style={{ width: 70, height: 70, borderRadius: 8 }}
+                      />
+                      <View style={{ flex: 1, gap: 5 }}>
+                        <Txt bold>{p.name}</Txt>
+                        <Txt muted size={12}>
+                          {q?.variantName}{" "}
+                          {q?.addons.map((a) => a.name).join(", ")}
+                        </Txt>
+                        <Txt bold>
+                          {q?.total == null ? t.inquiry : fmt(q.total)}
+                        </Txt>
+                        <Row>
+                          <Button
+                            secondary
+                            onPress={() => {
+                              setCart(
+                                cart.map((l) =>
+                                  l.key === line.key
+                                    ? {
+                                        ...l,
+                                        quantity: Math.max(
+                                          p.minimum,
+                                          l.quantity - 1,
+                                        ),
+                                      }
+                                    : l,
+                                ),
+                              );
+                              setWa("");
+                              setRequestKey("");
+                            }}
+                          >
+                            −
+                          </Button>
+                          <Txt>{line.quantity}</Txt>
+                          <Button
+                            secondary
+                            onPress={() => {
+                              try {
+                                const next = cart.map((l) =>
+                                  l.key === line.key
+                                    ? { ...l, quantity: l.quantity + 1 }
+                                    : l,
+                                );
+                                quoteCart(shop.products, next);
+                                setCart(next);
+                                setWa("");
+                                setRequestKey("");
+                              } catch (e) {
+                                setError((e as Error).message);
+                              }
+                            }}
+                          >
+                            ＋
+                          </Button>
+                          <Pressable
+                            onPress={() => {
+                              setCart(cart.filter((l) => l.key !== line.key));
+                              setWa("");
+                              setRequestKey("");
+                            }}
+                          >
+                            <Txt muted size={12}>
+                              {t.remove}
+                            </Txt>
+                          </Pressable>
+                        </Row>
+                      </View>
+                    </Row>
+                  </Card>
+                );
+              })}
+              {!!cart.length && (
+                <>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <Txt>{t.subtotal}</Txt>
+                    <Txt bold>
+                      {fmt(quote?.subtotal ?? 0)}
+                      {quote?.hasInquiry ? " + ?" : ""}
+                    </Txt>
+                  </Row>
+                  <Field
+                    label={t.buyer}
+                    value={buyer}
+                    onChangeText={(v) => {
+                      setBuyer(v);
+                      setWa("");
+                      setRequestKey("");
+                    }}
+                    maxLength={120}
+                  />
+                  <Row>
+                    {shop.pickup && (
+                      <Button
+                        secondary={fulfillment !== "pickup"}
+                        onPress={() => {
+                          setFulfillment("pickup");
+                          setWa("");
+                          setRequestKey("");
+                        }}
+                      >
+                        {t.pickup}
+                      </Button>
+                    )}
+                    {shop.delivery && (
+                      <Button
+                        secondary={fulfillment !== "delivery"}
+                        onPress={() => {
+                          setFulfillment("delivery");
+                          setWa("");
+                          setRequestKey("");
+                        }}
+                      >
+                        {t.delivery} · {fmt(shop.deliveryFee)}
+                      </Button>
+                    )}
+                  </Row>
+                  {fulfillment === "delivery" && (
+                    <Field
+                      label={t.address}
+                      value={address}
+                      onChangeText={(v) => {
+                        setAddress(v);
+                        setWa("");
+                        setRequestKey("");
+                      }}
+                    />
+                  )}
+                  <Field
+                    label={t.payment}
+                    value={payment}
+                    onChangeText={(v) => {
+                      setPayment(v);
+                      setWa("");
+                      setRequestKey("");
+                    }}
+                  />
+                  <Field
+                    label={t.note}
+                    value={note}
+                    onChangeText={(v) => {
+                      setNote(v);
+                      setWa("");
+                      setRequestKey("");
+                    }}
+                    multiline
+                  />
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <Txt size={20} bold>
+                      {t.total}
+                    </Txt>
+                    <Txt size={20} bold>
+                      {fmt(
+                        (quote?.subtotal ?? 0) +
+                          (fulfillment === "delivery" ? shop.deliveryFee : 0),
+                      )}
+                      {quote?.hasInquiry ? " + ?" : ""}
+                    </Txt>
+                  </Row>
+                  {shop.demo && (
+                    <Txt muted size={12}>
+                      {t.demoNotice}
+                    </Txt>
+                  )}
+                  <Notice message={error} error />
+                  <Notice message={notice} />
+                  {wa ? (
+                    <Button onPress={() => Linking.openURL(wa)}>
+                      {t.openWhatsapp} ↗
+                    </Button>
+                  ) : (
+                    <Button disabled={busy} onPress={submit}>
+                      {busy ? t.loading : shop.demo ? t.simulate : t.continue} →
+                    </Button>
+                  )}
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </Modal>
+        <View style={{ height: 40 }} />
+      </Page>
+      <View
+        testID="floating-cart"
+        style={{
+          position: "absolute",
+          bottom: compact ? 18 : 24,
+          right: compact ? 16 : 28,
+          zIndex: 10,
+        }}
+      >
+        <Button
+          style={{
+            borderRadius: 24,
+            paddingHorizontal: 18,
+            boxShadow: "0 4px 18px #00000024",
+          }}
+          onPress={() => {
+            setBasket(true);
+            setError("");
+          }}
+        >
+          {t.cart} · {cart.reduce((s, l) => s + l.quantity, 0)}
+        </Button>
+      </View>
+    </View>
+  );
+}
