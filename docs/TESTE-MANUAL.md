@@ -76,3 +76,18 @@ Esta versão é destinada à validação. A lista atual de pendências está em 
 Em Minha conta → Dados da empresa, o proprietário pode editar Nome da empresa (1–120 caracteres). Salvar deve atualizar o cabeçalho e preservar os nomes das lojas. Texto vazio deve gerar erro sem apagar o valor salvo. Funcionários não devem receber essa opção nem conseguir alterar pela API. A página inicial deve mostrar uma demonstração de cardápio e uma de catálogo, sem duplicar a versão de consulta e sem o rótulo BETA na marca.
 
 Validação de 11/12/2026: tipos e compilação passaram; interface conferida em 390 e 1440 px com dados simulados; API validada no Supabase com contas temporárias, verificando proprietário, visitante, outra conta, funcionário, nomes inválidos e preservação de plano e lojas. Registros temporários removidos. Esta atualização utiliza a estrutura existente, sem nova migração SQL.
+
+
+## Homologação de assinaturas
+
+Seguir [MERCADO-PAGO.md](MERCADO-PAGO.md), sempre em ambiente de teste isolado. Manter produção desativada.
+
+1. Abrir a contratação Pro e Business sem sessão: criar conta e empresa antes do pagamento. Conferir que a seleção na URL não libera recursos.
+2. Com flags falsas, conferir aviso de cobrança desativada e botões de contratação bloqueados, em celular e computador. API billing deve retornar enabled=false e syncEnabled=false; webhook e reconciliação retornam 503.
+3. No ambiente de teste, confirmar referência da empresa, preço, moeda e recebedor. Autorizar sem pagamento e conferir que continua Gratuito.
+4. Aprovar pagamento, repetir a notificação e conferir uma única concessão de período. Testar rejeição e notificação adulterada.
+5. Simular renovação, notificação perdida recuperada pela rotina e falhas temporárias da API. Verificar conclusão da varredura e tolerância de sete dias.
+6. Cancelar, confirmar no provedor, preservar acesso pago e reduzir no vencimento. Repetir cancelamento e enviar evento antigo; não reabrir recorrência.
+7. Conferir registros de revisão para estorno/contestação. Não habilitar mudanças entre planos pagos antes de validar a regra comercial separadamente.
+
+Ainda não concluídos: homologação no Mercado Pago, repetição do teste Supabase e inspeção visual desta revisão. Não declarar estes itens aprovados apenas pelos testes simulados.

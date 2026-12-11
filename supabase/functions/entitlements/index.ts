@@ -1,9 +1,13 @@
-import {createClient} from 'npm:@supabase/supabase-js@2';
-// Invoke using a scheduled request with a distinct random secret. Never expose it to the app.
+// Optional scheduler bridge. It delegates provider verification to the application;
+// never expire access using only a locally stored due date before checking payments.
 Deno.serve(async request=>{
- if(request.method!=='POST'||request.headers.get('authorization')!==`Bearer ${Deno.env.get('ENTITLEMENTS_CRON_SECRET')}`||!Deno.env.get('ENTITLEMENTS_CRON_SECRET'))return new Response('Unauthorized',{status:401});
- const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
- const {data,error}=await db.rpc('reconcile_entitlements');
- if(error)return Response.json({error:'Reconciliation failed'},{status:500});
- return Response.json({processed:data});
+ const secret=Deno.env.get('ENTITLEMENTS_CRON_SECRET');
+ if(request.method!=='POST'||!secret||secret.length<32||request.headers.get('authorization')!=='Bearer '+secret)return new Response('Unauthorized',{status:401});
+ if(Deno.env.get('BILLING_RECONCILIATION_ENABLED')!=='true')return new Response('Reconciliation disabled',{status:503});
+ const configured=Deno.env.get('APP_URL');
+ if(!configured||!configured.startsWith('https://'))return new Response('Public HTTPS APP_URL required',{status:503});
+ try {
+  const result=await fetch(new URL('/api/reconcile-billing',configured),{method:'POST',headers:{authorization:'Bearer '+secret},signal:AbortSignal.timeout(25000)});
+  return new Response(await result.text(),{status:result.status,headers:{'Content-Type':'application/json'}});
+ } catch {return new Response('Reconciliation unavailable',{status:503});}
 });

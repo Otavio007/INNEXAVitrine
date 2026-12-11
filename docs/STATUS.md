@@ -104,3 +104,23 @@ Escopo considerado:
 Ordem sugerida para avaliação futura: envio de pedidos, atualização de status e recebimento de estoque; depois sincronização completa de produtos. Cada ERP/PDV pode exigir conector e análise de compatibilidade próprios.
 
 Decisões pendentes ao retomar: primeiro sistema a integrar (ERP/PDV externo ou outro sistema da Innexa), fonte oficial de produtos/preços/estoque, momento da baixa, permissões, limites e oferta comercial. Nenhum prazo ou preço definido.
+
+
+## Integração de assinaturas — 11/12/2026
+
+Implementados checkout individual na página do Mercado Pago, vínculo por referência da assinatura, validação de webhooks e pagamentos, idempotência, renovação, cancelamento verificado e sincronização periódica com posição persistida. O retorno do navegador e a autorização sem pagamento não concedem plano. Cobranças, webhooks e rotina periódica continuam desativados no ambiente local. Alterações entre planos pagos permanecem bloqueadas.
+
+Migração 019 aplicada pelo proprietário e confirmada por leitura. Nesta revisão: 31 testes locais passaram, tipos e compilação de produção sem erros; 41 arquivos públicos verificados sem credenciais privadas. Testes usam Mercado Pago simulado.
+
+Pendências: repetir o teste de integração no Supabase real após corrigir a data de expiração da simulação; a última execução anterior falhou numa asserção de plano e removeu seus registros temporários. A repetição foi impedida pela revisão automática de autorização por limite de uso, não por reprovação de segurança. A inspeção visual atual não foi concluída porque a conexão da automação ao servidor local expirou. Não foram criadas contas de teste no Mercado Pago, homologadas transações no provedor, ativados agendamentos nem verificadas as flags da Vercel. Estas alterações ainda não foram publicadas nesta etapa.
+
+Orientações atuais: [MERCADO-PAGO.md](MERCADO-PAGO.md). As observações históricas acima não substituem este estado atual.
+
+
+## Teste público Pro R$ 5 — 11/12/2026
+
+Pro confirmado em R$ 5 mensais no Mercado Pago e atualizado no Supabase. Business permanece R$ 49,90. Alteração autorizada pelo proprietário para qualquer cliente, sem restrição de conta. Assinaturas existentes não foram alteradas. Incluídos comandos billing:price:test e billing:price:restore com conferência prévia no provedor.
+
+A repetição de test:billing:supabase passou: pagamento Pro/Business, autorização sem liberação, duplicidade, renovação, cancelamento e término de acesso. Registros temporários removidos e nenhuma cobrança criada. Tipos e verificação de segredos passaram. A inspeção visual continua pendente: navegador não conseguiu conectar à prévia local.
+
+As flags locais continuam falsas. Ativação pública exige configuração das variáveis de servidor na Vercel, webhook e agendamento descritos no guia. Acesso à Vercel não está conectado por CLI neste ambiente; o push não configura essas variáveis. O teste de pagamento real ainda não foi realizado.

@@ -17,7 +17,15 @@ import { useLocale } from "../lib/i18n";
 import { registrationData } from "../domain/registration";
 import { CitySelect } from "../ui/CitySelect";
 export default function Auth({ initialMode }: { initialMode?: string }) {
-  const { mode: initial } = useLocalSearchParams<{ mode: string }>();
+  const { mode: initial, plan } = useLocalSearchParams<{
+    mode: string;
+    plan?: string;
+  }>();
+  const requestedPlan =
+    plan === "pro" || plan === "business" ? plan : undefined;
+  const dashboardTarget = requestedPlan
+    ? { pathname: "/dashboard" as const, params: { plan: requestedPlan } }
+    : ("/dashboard" as const);
   const [mode, setMode] = useState(initialMode || initial || "login");
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -77,7 +85,8 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
       db()
         .auth.getSession()
         .then(({ data }) => {
-          if (data.session && mode === "login") router.replace("/dashboard");
+          if (data.session && (mode === "login" || mode === "signup"))
+            router.replace(dashboardTarget);
         });
   }, []);
   async function submit() {
@@ -106,7 +115,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
           },
         });
         if (error) throw error;
-        if (data.session) router.replace("/dashboard");
+        if (data.session) router.replace(dashboardTarget);
         else setMsg(t.checkEmail);
       } else if (mode === "forgot") {
         const { error } = await client.auth.resetPasswordForEmail(email, {
@@ -118,14 +127,14 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
         const { error } = await client.auth.updateUser({ password });
         if (error) throw error;
         setMsg(t.passwordUpdated);
-        router.replace("/dashboard");
+        router.replace(dashboardTarget);
       } else {
         const { error } = await client.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
-        router.replace("/dashboard");
+        router.replace(dashboardTarget);
       }
     } catch (e) {
       setError((e as Error).message);

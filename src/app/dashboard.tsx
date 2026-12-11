@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Pressable, Linking, Modal, ScrollView } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
 import { publicStoreUrl } from "../domain/public-url";
 import { db, rpc, configured } from "../lib/supabase";
@@ -51,8 +51,14 @@ export default function Dashboard() {
   const { c, toggle } = useTheme();
   const compact = useCompact();
   const [loading, setLoading] = useState(true);
+  const { plan: requestedPlan } = useLocalSearchParams<{ plan?: string }>();
   const [billingEnabled, setBillingEnabled] = useState(false);
-  const [tab, setTab] = useState("overview");
+  const [billingSyncEnabled, setBillingSyncEnabled] = useState(false);
+  const [tab, setTab] = useState(
+    requestedPlan === "pro" || requestedPlan === "business"
+      ? "billing"
+      : "overview",
+  );
   const [org, setOrg] = useState<RecordData | null>(null);
   const [shops, setShops] = useState<RecordData[]>([]);
   const [shop, setShop] = useState("");
@@ -184,7 +190,8 @@ export default function Dashboard() {
           .from("subscriptions")
           .select("*")
           .eq("organization_id", organization.id)
-          .neq("status", "expired")
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle(),
         client
           .from("product_images")
@@ -244,7 +251,10 @@ export default function Dashboard() {
     load();
     fetch("/api/billing")
       .then((response) => (response.ok ? response.json() : null))
-      .then((value) => setBillingEnabled(value?.enabled === true))
+      .then((value) => {
+        setBillingEnabled(value?.enabled === true);
+        setBillingSyncEnabled(value?.syncEnabled === true);
+      })
       .catch(() => setBillingEnabled(false));
   }, []);
   useEffect(() => {
@@ -378,20 +388,33 @@ export default function Dashboard() {
     }
   }
   async function billing(action: string, plan?: string) {
-    await act(async () => {
-      const { data } = await db().auth.getSession();
-      const response = await fetch("/api/billing", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${data.session?.access_token}`,
-        },
-        body: JSON.stringify({ organizationId: org!.id, action, plan }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error);
-      if (json.url) await Linking.openURL(json.url);
-    }, "Solicitação processada. O plano será atualizado conforme o pagamento e o período contratado.");
+    let incompleteSync = false;
+    const saved = await act(
+      async () => {
+        const { data } = await db().auth.getSession();
+        const response = await fetch("/api/billing", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${data.session?.access_token}`,
+          },
+          body: JSON.stringify({ organizationId: org!.id, action, plan }),
+        });
+        const json = await response.json();
+        if (!response.ok) throw new Error(json.error);
+        if (json.url) await Linking.openURL(json.url);
+        incompleteSync = action === "sync" && json.complete === false;
+      },
+      action === "cancel"
+        ? "Renovação cancelada. O acesso permanece até o fim do período pago."
+        : action === "sync"
+          ? "Situação consultada no Mercado Pago. O plano depende de pagamento confirmado."
+          : "Solicitação processada. O plano será atualizado conforme o pagamento e o período contratado.",
+    );
+    if (saved && incompleteSync)
+      setNotice(
+        "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
+      );
   }
   async function orderStatus(next: string) {
     if (!order) return;
@@ -1327,7 +1350,18 @@ export default function Dashboard() {
               </Txt>
               {subscription && (
                 <>
-                  <Txt>Status: {subscription.status}</Txt>
+                  <Txt>
+                    Status:{" "}
+                    {(
+                      {
+                        pending: "Aguardando pagamento",
+                        active: "Ativa",
+                        past_due: "Pagamento em atraso",
+                        cancelled: "Renovação encerrada",
+                        expired: "Encerrada",
+                      } as Record<string, string>
+                    )[subscription.status] || subscription.status}
+                  </Txt>
                   <Txt>
                     Período pago até:{" "}
                     {subscription.paid_until
@@ -1339,6 +1373,17 @@ export default function Dashboard() {
                   )}
                 </>
               )}
+              {subscription?.provider_id &&
+                billingSyncEnabled &&
+                org.owner_id === currentUser && (
+                  <Button
+                    secondary
+                    disabled={busy}
+                    onPress={() => billing("sync")}
+                  >
+                    Atualizar situação da assinatura
+                  </Button>
+                )}
               <Txt muted>
                 A redução preserva seus cadastros e limita a publicação. Falhas
                 de renovação têm sete dias para regularização.
@@ -1377,15 +1422,17 @@ export default function Dashboard() {
                 </Card>
               ))}
             </Row>
-            {org.plan_id !== "free" && (
-              <Button
-                secondary
-                disabled={busy || !billingEnabled}
-                onPress={() => billing("cancel")}
-              >
-                Cancelar renovação ao fim do período pago
-              </Button>
-            )}
+            {subscription &&
+              !subscription.cancel_at_period_end &&
+              org.owner_id === currentUser && (
+                <Button
+                  secondary
+                  disabled={busy}
+                  onPress={() => billing("cancel")}
+                >
+                  Cancelar renovação ao fim do período pago
+                </Button>
+              )}
           </>
         )}
         {tab === "account" && org.owner_id === currentUser && (

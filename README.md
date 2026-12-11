@@ -2,6 +2,8 @@
 
 Plataforma em desenvolvimento para catálogos e cardápios, com solicitações pelo WhatsApp. A primeira versão comercial continua vinculada ao escopo completo aprovado. Esta entrega é uma versão de desenvolvimento, não uma liberação comercial.
 
+Integração de assinaturas: consulte [configuração e homologação do Mercado Pago](docs/MERCADO-PAGO.md). Cobranças, notificações e reconciliação continuam desativadas por configuração. A migração 019 foi aplicada; pagamentos reais ainda não foram homologados.
+
 ## Abrir localmente
 
 Requer Node.js 24 e npm. Na pasta deste projeto:

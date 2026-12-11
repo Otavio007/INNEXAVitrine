@@ -18,7 +18,12 @@
     "check:env": "node --use-system-ca scripts/check-environment.mjs",
     "check:secrets": "node scripts/check-client-secrets.mjs",
     "format": "prettier --write src tests scripts api",
-    "test:management": "node scripts/verify-management.mjs"
+    "test:management": "node scripts/verify-management.mjs",
+    "check:billing": "node --use-system-ca --import tsx scripts/check-billing-config.ts",
+    "test:billing": "tsx --test tests/billing.test.ts tests/subscription-database.test.ts tests/mercadopago-integration.test.ts tests/server.test.ts",
+    "test:billing:supabase": "node --use-system-ca --import tsx scripts/verify-billing-supabase.ts",
+    "billing:price:test": "node --use-system-ca --import tsx scripts/set-pro-price.ts test",
+    "billing:price:restore": "node --use-system-ca --import tsx scripts/set-pro-price.ts restore"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

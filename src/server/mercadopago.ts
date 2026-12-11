@@ -1,13 +1,27 @@
+import { billingCreationEnabled } from "./billing-config";
 export async function mp(
   path: string,
   method = "GET",
   payload?: unknown,
   key?: string,
 ) {
-  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  const verb = method.toUpperCase();
+  const cancellation =
+    verb === "PUT" &&
+    /^\/preapproval\/[A-Za-z0-9_-]+$/.test(path) &&
+    payload &&
+    typeof payload === "object" &&
+    Object.keys(payload).length === 1 &&
+    (payload as { status?: string }).status === "canceled";
+  if (verb !== "GET" && !cancellation && !billingCreationEnabled())
+    throw new Error(
+      "Cobranças desativadas. Nenhum contrato foi criado ou alterado.",
+    );
+  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim();
   if (!token) throw new Error("Mercado Pago ainda não configurado.");
   const response = await fetch(`https://api.mercadopago.com${path}`, {
-    method,
+    method: verb,
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",

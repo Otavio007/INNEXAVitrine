@@ -285,7 +285,13 @@ export default function Landing() {
               ))}
               <Button
                 secondary={p.id !== "pro"}
-                onPress={() => router.push("/signup")}
+                onPress={() =>
+                  router.push(
+                    p.id === "pro" || p.id === "business"
+                      ? { pathname: "/signup", params: { plan: p.id } }
+                      : "/signup",
+                  )
+                }
               >
                 {t.start}
               </Button>

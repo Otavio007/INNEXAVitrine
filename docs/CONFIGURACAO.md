@@ -48,3 +48,29 @@ Teste a restauração em outro ambiente e confira usuários, relacionamentos, pe
 ## Endereço público atual
 
 O endereço oficial é https://innexavitrine.vercel.app. Na Vercel, defina `APP_URL` e `EXPO_PUBLIC_APP_URL` com esse valor e faça uma nova publicação. Cadastre também o endereço e os redirecionamentos `/auth` e `/auth?mode=reset` no Supabase. O QR code e o link de compartilhamento usam esse endereço como padrão quando a configuração estiver ausente, inválida ou apontar para localhost. Um domínio HTTPS próprio configurado pode substituí-lo.
+
+
+## Plano Pro informado pelo proprietário
+
+Em 11/12/2026, o proprietário forneceu o link público do plano Pro no Mercado Pago: https://mpago.la/2iV1xUV . Referência de plano combinada: `innexa-vitrine-pro`. O link foi registrado para a integração; não foi conectado diretamente ao botão de contratação. A consulta pública retornou HTTP 403, portanto ID, valor e recorrência não foram verificados.
+
+Pendente obter o `preapproval_plan_id` do Pro e os dados do Business, decidir a adoção dos planos associados na API e homologar pagamentos, cancelamentos e reconciliação. Cada contratação deve ser criada no servidor com referência única ligada à conta e à empresa antes do checkout. Manter cobrança desativada até concluir a integração. O link estático, isoladamente, não comprova o vínculo com uma conta da Innexa.
+
+
+## Plano Business informado pelo proprietário
+
+Em 11/12/2026, o proprietário forneceu o link público do plano Business no Mercado Pago: https://mpago.la/1ih19jM . Referência de plano combinada: `innexa-vitrine-business`. Consulta pública retornou HTTP 403; ID, valor e recorrência não foram verificados. Pendente obter o `preapproval_plan_id` dos dois planos e concluir a vinculação por assinatura individual. Nenhuma cobrança foi ativada ou contratação iniciada.
+
+
+## Planos verificados na API do Mercado Pago — 11/12/2026
+
+Consulta autenticada somente de leitura concluída com HTTP 200. Os dois planos estão ativos, em BRL, com cobrança mensal e retorno para https://innexavitrine.vercel.app/dashboard.
+
+| Plano Innexa | ID do plano Mercado Pago | Referência | Mensalidade |
+|---|---|---|---|
+| Pro | `107f1acc29c848e9ae10834234ce0fc9` | `innexa-vitrine-pro` | R$ 29,90 |
+| Business | `aa40dc6152cf4f84a84fb36c7b7d6135` | `innexa-vitrine-business` | R$ 49,90 |
+
+Esses IDs substituem a pendência anterior de identificação dos planos. Access Token local validado para consulta; segredo do webhook preenchido, mas autenticidade ainda depende de uma notificação assinada de teste. Nenhuma assinatura, cobrança ou alteração de plano foi criada. `BILLING_ENABLED` e `BILLING_PLAN_CHANGES_ENABLED` continuam falsos.
+
+Atualização: adotadas assinaturas individuais com pagamento na página do Mercado Pago, conforme escolha do proprietário. Os planos acima são referências de preço; não são associados diretamente ao contrato porque esse fluxo exigiria tokenização de cartão. Criação, sincronização e cancelamento foram implementados, com liberação somente após pagamento verificado. Consulte [MERCADO-PAGO.md](MERCADO-PAGO.md) para a configuração atual, controles de desativação e etapas de homologação. Esta atualização substitui as pendências e instruções de reconciliação anteriores.

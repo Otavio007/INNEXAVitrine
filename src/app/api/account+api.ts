@@ -5,7 +5,10 @@ import {
   body,
   userDb,
 } from "../../server/db";
-import { mp } from "../../server/mercadopago";
+import {
+  billingStore,
+  cancelProviderContract,
+} from "../../server/billing-sync";
 export async function DELETE(request: Request) {
   try {
     sameOrigin(request);
@@ -18,7 +21,7 @@ export async function DELETE(request: Request) {
     if (owned?.length) {
       const { data: subscriptions, error } = await db
         .from("subscriptions")
-        .select("id,provider_id,cancel_at_period_end")
+        .select("id,provider_id,cancel_at_period_end,status")
         .in(
           "organization_id",
           owned.map((o) => o.id),
@@ -26,19 +29,14 @@ export async function DELETE(request: Request) {
       if (error) throw error;
       for (const sub of subscriptions ?? []) {
         if (sub.provider_id && !sub.cancel_at_period_end) {
-          const provider = await mp(
-            `/preapproval/${encodeURIComponent(sub.provider_id)}`,
-          );
-          if (provider.status !== "cancelled")
-            await mp(
-              `/preapproval/${encodeURIComponent(sub.provider_id)}`,
-              "PUT",
-              { status: "cancelled" },
-            );
+          await cancelProviderContract(sub.provider_id, billingStore(db));
         }
         const changed = await db
           .from("subscriptions")
-          .update({ cancel_at_period_end: true, status: "cancelled" })
+          .update({
+            cancel_at_period_end: true,
+            status: sub.status === "expired" ? "expired" : "cancelled",
+          })
           .eq("id", sub.id);
         if (changed.error) throw changed.error;
       }
@@ -49,13 +47,11 @@ export async function DELETE(request: Request) {
       ban_duration: "876000h",
     });
     if (ban.error)
-      await db
-        .from("audit_logs")
-        .insert({
-          actor_id: user.id,
-          action: "auth_ban_pending",
-          after_data: { code: ban.error.code ?? ban.error.status },
-        });
+      await db.from("audit_logs").insert({
+        actor_id: user.id,
+        action: "auth_ban_pending",
+        after_data: { code: ban.error.code ?? ban.error.status },
+      });
     return Response.json({ ok: true });
   } catch (e) {
     return failure(e);
