@@ -81,7 +81,12 @@ export function AddressFields({
           placeholder="00000-000"
           keyboardType="number-pad"
         />
-        <Button disabled={busy} secondary onPress={lookup}>
+        <Button
+          disabled={busy}
+          secondary
+          onPress={lookup}
+          style={{ alignSelf: "flex-end" }}
+        >
           {busy ? "Buscando…" : "Buscar CEP"}
         </Button>
       </Row>
