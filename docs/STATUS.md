@@ -166,3 +166,12 @@ Atualizada a apresentação para restaurantes/cafés e lojas: passos do pedido p
 Incluída seção de consulta de integração com sistemas de gestão pelo WhatsApp da Innexa. O texto informa viabilidade sujeita aos recursos/permissões do sistema atual e desenvolvimento separado, com escopo e orçamento próprios. Não foi implementada nem anunciada uma API pronta ou sincronização automática; a ideia futura permanece separada.
 
 Conteúdo em português, inglês e espanhol. Tipos, compilação e verificação de segredos passaram. Navegador validou 360, 390 e 1440 px, ausência de rolagem horizontal, links dos dois exemplos, mensagem de contato simulada e alternância de idiomas. Capturas revisadas. Nenhuma mensagem foi enviada.
+
+
+## Dois celulares no topo e prévia do painel
+
+Página inicial com dois celulares clicáveis mostrando capturas reais das demonstrações: catálogo e cardápio. Dimensões calculadas pela largura disponível, com inclinação discreta e sem movimento contínuo. Incluída seção de painel administrativo com captura produzida usando exclusivamente registros fictícios, opção de ampliar e fechamento por botão/Escape. As capturas públicas estão em public/showcase; nenhuma credencial ou dado de cliente foi incluído.
+
+Cards das demonstrações agora têm elevação leve e zoom de imagem ao passar o mouse, ação de explorar sempre visível e links reais com navegação por teclado. CSS respeita prefers-reduced-motion; sem dependência de hover no celular. Texto disponível nos três idiomas já suportados.
+
+Tipos, compilação e verificação de 44 arquivos públicos passaram. Navegador conferiu 360, 390, 640, 800 e 1440 px, separação vertical das seções, ausência de rolagem horizontal, abertura/fechamento da prévia, Enter nos links, hover e movimento reduzido. Revisão visual identificou e corrigiu uma sobreposição em largura intermediária; capturas finais inspecionadas.

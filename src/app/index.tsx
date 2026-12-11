@@ -1,6 +1,6 @@
 import React from "react";
 import { Image, View, Pressable } from "react-native";
-import { router, useLoaderData } from "expo-router";
+import { Link, router, useLoaderData } from "expo-router";
 import Head from "expo-router/head";
 import {
   Page,
@@ -19,6 +19,11 @@ import { money } from "../domain/commerce";
 import { publicPlans, planBulletPoints } from "../lib/plans";
 import { demoShops } from "../data/demo";
 import { LandingUseCases, LandingIntegration } from "../ui/LandingUseCases";
+import {
+  LandingPhones,
+  LandingMotionStyles,
+  LandingAdminPreview,
+} from "../ui/LandingShowcase";
 export async function loader() {
   try {
     return { plans: await publicPlans(), plansUnavailable: false };
@@ -41,14 +46,23 @@ export default function Landing() {
         />
       </Head>
       <Header />
+      <LandingMotionStyles />
       <Row
         style={{
+          flexDirection: compact ? "column" : "row",
           paddingVertical: compact ? 20 : 42,
           gap: compact ? 28 : 44,
           alignItems: "center",
         }}
       >
-        <View style={{ flex: 1, minWidth: 280, gap: 24 }}>
+        <View
+          style={{
+            flex: compact ? undefined : 1,
+            minWidth: 280,
+            width: compact ? "100%" : undefined,
+            gap: 24,
+          }}
+        >
           <Badge>{t.manage}</Badge>
           <Txt
             size={compact ? 34 : 50}
@@ -70,92 +84,51 @@ export default function Landing() {
             ✓ {t.noCard}
           </Txt>
         </View>
-        <View
-          style={{
-            flex: 1,
-            minWidth: 280,
-            backgroundColor: "#e7edf7",
-            borderRadius: 20,
-            padding: compact ? 14 : 20,
-            transform: [{ rotate: compact ? "0deg" : "-1deg" }],
-          }}
-        >
-          <Card style={{ gap: 16 }}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <View>
-                <Txt size={12} muted>
-                  CASA DO CAFÉ
-                </Txt>
-                <Txt size={24} bold>
-                  {lang === "pt"
-                    ? "Feito para bons momentos."
-                    : lang === "es"
-                      ? "Hecho para buenos momentos."
-                      : "Made for good moments."}
-                </Txt>
-              </View>
-              <Badge>☕</Badge>
-            </Row>
-            <Image
-              source={{ uri: demoShops["casa-do-cafe"].products[0].images[0] }}
-              style={{
-                height: compact ? 180 : 220,
-                width: "100%",
-                borderRadius: 14,
-              }}
-              accessibilityLabel="Cappuccino"
-            />
-            <Row style={{ justifyContent: "space-between" }}>
-              <View>
-                <Txt bold>Cappuccino da casa</Txt>
-                <Txt muted>R$ 16,00</Txt>
-              </View>
-              <Button onPress={() => router.push("/s/casa-do-cafe")}>＋</Button>
-            </Row>
-          </Card>
-          <View
-            style={{
-              marginTop: 18,
-              backgroundColor: "#13223b",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <Txt style={{ color: "white" }}>
-              {lang === "pt"
-                ? "Seu catálogo. Seu cliente. Seu WhatsApp."
-                : lang === "es"
-                  ? "Tu catálogo. Tu cliente. Tu WhatsApp."
-                  : "Your catalogue. Your customer. Your WhatsApp."}
-            </Txt>
-          </View>
-        </View>
+        <LandingPhones />
       </Row>
       <LandingUseCases />
+      <LandingAdminPreview />
       <View style={{ gap: 20 }}>
         <Txt size={32} bold>
           {t.demo}
         </Txt>
         <Row style={{ alignItems: "stretch" }}>
           {[demoShops["casa-do-cafe"], demoShops["atelier-urbano"]].map((s) => (
-            <Pressable
-              key={s.id}
-              accessibilityRole="link"
-              onPress={() => router.push(`/s/${s.slug}`)}
-              style={{ flex: 1, minWidth: 280 }}
-            >
-              <Card>
-                <Image
-                  source={{ uri: s.cover }}
-                  style={{ width: "100%", height: 190, borderRadius: 12 }}
-                />
-                <Badge>{s.segment === "food" ? t.menu : t.catalogue}</Badge>
-                <Txt size={25} bold>
-                  {s.name} ↗
-                </Txt>
-                <Txt muted>{t.demoLabel}</Txt>
-              </Card>
-            </Pressable>
+            <Link key={s.id} href={`/s/${s.slug}`} asChild>
+              <Pressable
+                testID={`landing-demo-card-${s.slug}`}
+                accessibilityRole="link"
+                style={{ flex: 1, minWidth: 280, borderRadius: 12 }}
+              >
+                <Card>
+                  <View style={{ borderRadius: 10, overflow: "hidden" }}>
+                    <Image
+                      testID={`landing-demo-image-${s.slug}`}
+                      source={{ uri: s.cover }}
+                      style={{ width: "100%", height: 220 }}
+                      accessibilityLabel={s.name}
+                    />
+                  </View>
+                  <Badge>{s.segment === "food" ? t.menu : t.catalogue}</Badge>
+                  <Txt size={25} bold>
+                    {s.name} ↗
+                  </Txt>
+                  <Txt muted>{t.demoLabel}</Txt>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <Txt bold size={13} style={{ color: c.primary }}>
+                      {lang === "pt"
+                        ? "Explorar demonstração"
+                        : lang === "es"
+                          ? "Explorar demostración"
+                          : "Explore demo"}
+                    </Txt>
+                    <Txt size={18} style={{ color: c.primary }}>
+                      ↗
+                    </Txt>
+                  </Row>
+                </Card>
+              </Pressable>
+            </Link>
           ))}
         </Row>
       </View>
