@@ -64,3 +64,12 @@ Após alterar o plano Pro do Mercado Pago para R$ 5 mensais, executar npm run bi
 Para voltar: alterar primeiro o plano do Mercado Pago para R$ 29,90 e executar npm run billing:price:restore. Contratos individuais já criados por R$ 5 continuam com esse valor; mudar o catálogo não reajusta essas recorrências. Cancelar as assinaturas de teste após a conferência. O preço é mensal, não uma cobrança única.
 
 Na Vercel, a ativação exige BILLING_ENABLED=true, BILLING_WEBHOOKS_ENABLED=true e BILLING_RECONCILIATION_ENABLED=true, credenciais reais, segredo de cron, APP_URL HTTPS e publicação atualizada. Manter BILLING_PLAN_CHANGES_ENABLED=false. Configurar o webhook e o agendamento antes de abrir contratações. Publicar código não copia o arquivo .env nem configura jobs externos.
+
+
+## Instalação da rotina automática no Supabase
+
+Executar uma vez supabase/operations/billing_cron.sql no SQL Editor. Esse arquivo instala as extensões e duas funções exclusivas do serviço administrativo; não contém chaves e não agenda nada sozinho. Depois executar npm run billing:cron:configure no ambiente local. O comando valida a rota publicada, guarda no Vault o segredo já configurado na Vercel e agenda uma consulta a cada minuto. Repetir o comando atualiza o mesmo job. Não cria assinaturas ou cobranças. npm run billing:cron:status confere o agendamento.
+
+A instalação fica separada das migrações portáveis porque requer pg_cron, pg_net e Vault do Supabase hospedado. O job contém somente a consulta ao Vault, sem segredo literal. Proteger também o acesso administrativo a logs de rede do banco. Conferir respostas HTTP e falhas na execução no painel Cron; lastSchedulerStatus indica apenas execução SQL, não aprovação de pagamento nem sucesso HTTP. Nenhum agendamento foi ativado apenas por publicar estes arquivos.
+
+Atualização dos cards: o Pro exibe R$ 29,90, por solicitação do proprietário; o checkout continua usando R$ 5 enquanto o teste estiver ativo.

@@ -23,7 +23,9 @@
     "test:billing": "tsx --test tests/billing.test.ts tests/subscription-database.test.ts tests/mercadopago-integration.test.ts tests/server.test.ts",
     "test:billing:supabase": "node --use-system-ca --import tsx scripts/verify-billing-supabase.ts",
     "billing:price:test": "node --use-system-ca --import tsx scripts/set-pro-price.ts test",
-    "billing:price:restore": "node --use-system-ca --import tsx scripts/set-pro-price.ts restore"
+    "billing:price:restore": "node --use-system-ca --import tsx scripts/set-pro-price.ts restore",
+    "billing:cron:configure": "node --use-system-ca --import tsx scripts/configure-billing-cron.ts --apply",
+    "billing:cron:status": "node --use-system-ca --import tsx scripts/configure-billing-cron.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

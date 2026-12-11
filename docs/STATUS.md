@@ -124,3 +124,10 @@ Pro confirmado em R$ 5 mensais no Mercado Pago e atualizado no Supabase. Busines
 A repetição de test:billing:supabase passou: pagamento Pro/Business, autorização sem liberação, duplicidade, renovação, cancelamento e término de acesso. Registros temporários removidos e nenhuma cobrança criada. Tipos e verificação de segredos passaram. A inspeção visual continua pendente: navegador não conseguiu conectar à prévia local.
 
 As flags locais continuam falsas. Ativação pública exige configuração das variáveis de servidor na Vercel, webhook e agendamento descritos no guia. Acesso à Vercel não está conectado por CLI neste ambiente; o push não configura essas variáveis. O teste de pagamento real ainda não foi realizado.
+
+
+## Configuração publicada e instalador de agendamento
+
+Em 11/12/2026, /api/billing confirmou enabled=true e syncEnabled=true na Vercel. A rota de reconciliação rejeitou chamada sem autorização e respondeu 200 à chamada autenticada, sem contratos para processar. O proprietário confirmou URL de webhook de produção e eventos Planos e assinaturas/Pagamentos. Nenhuma cobrança real foi iniciada por esta verificação.
+
+Adicionado supabase/operations/billing_cron.sql, instalador opcional com Vault, pg_net e pg_cron, e comandos de configuração/status. Um delimitador ausente foi corrigido após erro reportado; teste PostgreSQL local do instalador passou com interfaces das extensões simuladas. Ativação remota ainda depende de executar o SQL corrigido e rodar billing:cron:configure; não presumir agendamento ativo somente por publicar.
