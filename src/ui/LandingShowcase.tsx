@@ -157,7 +157,25 @@ const copy = {
     close: "Fechar prévia",
     dialog: "Painel de gestão · demonstração",
     scroll: "No celular, deslize a imagem para ver os detalhes.",
-    items: ["Produtos e categorias", "Lojas e equipe", "Pedidos e estoque"],
+    features: [
+      [
+        "Produtos e categorias",
+        "Cadastre fotos, preços, opções e disponibilidade dos produtos.",
+      ],
+      [
+        "Vitrine com sua marca",
+        "Personalize logo, banners, cores e horários de cada loja.",
+      ],
+      [
+        "Pedidos e estoque",
+        "Acompanhe solicitações, confirme pedidos e gerencie o estoque.",
+      ],
+      [
+        "Lojas e equipe",
+        "Organize suas lojas e defina o acesso de cada pessoa.",
+      ],
+    ],
+    planNote: "A disponibilidade dos recursos varia conforme o plano.",
   },
   en: {
     badge: "FOR THE PEOPLE RUNNING THE BUSINESS",
@@ -169,11 +187,22 @@ const copy = {
     close: "Close preview",
     dialog: "Management dashboard · demo",
     scroll: "On mobile, swipe the image to see the details.",
-    items: [
-      "Products and categories",
-      "Shops and team",
-      "Orders and inventory",
+    features: [
+      [
+        "Products and categories",
+        "Add product photos, prices, options and availability.",
+      ],
+      [
+        "Your brand on your storefront",
+        "Customise each shop’s logo, banners, colours and opening hours.",
+      ],
+      [
+        "Orders and inventory",
+        "Track requests, confirm orders and manage inventory.",
+      ],
+      ["Shops and team", "Organise your shops and set each person’s access."],
     ],
+    planNote: "Feature availability depends on your plan.",
   },
   es: {
     badge: "PARA QUIEN GESTIONA EL NEGOCIO",
@@ -185,7 +214,25 @@ const copy = {
     close: "Cerrar vista",
     dialog: "Panel de gestión · demostración",
     scroll: "En el móvil, desliza la imagen para ver los detalles.",
-    items: ["Productos y categorías", "Tiendas y equipo", "Pedidos y stock"],
+    features: [
+      [
+        "Productos y categorías",
+        "Añade fotos, precios, opciones y disponibilidad de productos.",
+      ],
+      [
+        "Tu marca en la vitrina",
+        "Personaliza el logo, banners, colores y horarios de cada tienda.",
+      ],
+      [
+        "Pedidos y stock",
+        "Sigue las solicitudes, confirma pedidos y gestiona el stock.",
+      ],
+      [
+        "Tiendas y equipo",
+        "Organiza tus tiendas y define el acceso de cada persona.",
+      ],
+    ],
+    planNote: "Las funciones disponibles dependen del plan.",
   },
 };
 
@@ -203,58 +250,131 @@ export function LandingAdminPreview() {
       <Txt size={13} bold style={{ color: c.primary }}>
         {text.badge}
       </Txt>
-      <Txt size={30} bold>
-        {text.title}
-      </Txt>
-      <Txt muted>{text.intro}</Txt>
-      <Row>
-        {text.items.map((item) => (
-          <Badge key={item}>{item}</Badge>
-        ))}
-      </Row>
-      <Pressable
-        testID="admin-preview-open"
-        accessibilityRole="button"
-        accessibilityLabel={text.open}
-        onPress={() => setOpen(true)}
+      <Row
         style={{
-          borderWidth: 1,
-          borderColor: c.border,
-          borderRadius: 14,
-          overflow: "hidden",
-          backgroundColor: c.surface,
+          flexDirection: compact ? "column" : "row",
+          flexWrap: "nowrap",
+          alignItems: "center",
+          gap: compact ? 28 : 40,
         }}
       >
-        <Row
-          style={{ padding: 12, backgroundColor: c.light, flexWrap: "nowrap" }}
+        <View
+          style={{
+            flex: compact ? undefined : 1.3,
+            width: compact ? "100%" : undefined,
+            minWidth: 280,
+            alignItems: "center",
+            gap: 14,
+          }}
+          testID="admin-monitor"
         >
-          <View
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: c.muted,
-            }}
-          />
-          <View style={{ flex: 1 }}>
-            <Txt size={12} muted>
-              {text.caption}
-            </Txt>
+          <View style={{ width: "100%", alignItems: "center" }}>
+            <Pressable
+              testID="admin-preview-open"
+              accessibilityRole="button"
+              accessibilityLabel={text.open}
+              onPress={() => setOpen(true)}
+              style={{
+                width: "100%",
+                borderWidth: 1,
+                borderColor: "#42526a",
+                borderRadius: 16,
+                backgroundColor: "#142037",
+                padding: compact ? 7 : 10,
+                paddingTop: 17,
+                paddingBottom: 24,
+              }}
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  top: 6,
+                  alignSelf: "center",
+                  width: 4,
+                  height: 4,
+                  borderRadius: 3,
+                  backgroundColor: "#93a4bc",
+                }}
+              />
+              <View
+                style={{
+                  overflow: "hidden",
+                  borderRadius: 5,
+                  backgroundColor: "#f8fafc",
+                }}
+              >
+                <Image
+                  source={{ uri: "/showcase/admin-demo.png" }}
+                  style={{ width: "100%", aspectRatio: 1440 / 820 }}
+                  resizeMode="contain"
+                  accessibilityLabel={text.caption}
+                />
+              </View>
+              <View
+                style={{ position: "absolute", bottom: 5, alignSelf: "center" }}
+              >
+                <Txt size={9} style={{ color: "#b9c7dc" }}>
+                  innexa
+                </Txt>
+              </View>
+            </Pressable>
+            <View
+              style={{
+                width: 64,
+                height: compact ? 28 : 40,
+                backgroundColor: "#bac7d7",
+              }}
+            />
+            <View
+              style={{
+                width: compact ? 150 : 200,
+                height: 10,
+                borderRadius: 8,
+                backgroundColor: "#cbd5e1",
+              }}
+            />
           </View>
-          <Txt size={16} style={{ color: c.primary }}>
-            ↗
+          <Txt size={12} muted>
+            {text.caption}
           </Txt>
-        </Row>
-        <Image
-          source={{ uri: "/showcase/admin-demo.png" }}
-          style={{ width: "100%", aspectRatio: 1440 / 820 }}
-          resizeMode="contain"
-          accessibilityLabel={text.caption}
-        />
-      </Pressable>
-      <Button secondary onPress={() => setOpen(true)}>
-        {text.open}
-      </Button>
+          <Button secondary onPress={() => setOpen(true)}>
+            {text.open}
+          </Button>
+        </View>
+        <View
+          style={{
+            flex: compact ? undefined : 1,
+            width: compact ? "100%" : undefined,
+            minWidth: 260,
+            gap: 18,
+          }}
+          testID="admin-features"
+        >
+          <Txt size={30} bold>
+            {text.title}
+          </Txt>
+          <Txt muted>{text.intro}</Txt>
+          {text.features.map(([title, description], index) => (
+            <Row
+              key={title}
+              style={{ alignItems: "flex-start", flexWrap: "nowrap", gap: 12 }}
+            >
+              <Txt bold size={12} style={{ color: c.primary, paddingTop: 3 }}>
+                {String(index + 1).padStart(2, "0")}
+              </Txt>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Txt bold>{title}</Txt>
+                <Txt size={13} muted>
+                  {description}
+                </Txt>
+              </View>
+            </Row>
+          ))}
+          <Txt size={12} muted>
+            {text.planNote}
+          </Txt>
+        </View>
+      </Row>
       <Modal
         visible={open}
         transparent

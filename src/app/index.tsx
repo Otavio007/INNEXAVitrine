@@ -1,5 +1,11 @@
-import React from "react";
-import { Image, View, Pressable } from "react-native";
+import React, { useRef } from "react";
+import {
+  AccessibilityInfo,
+  Image,
+  View,
+  Pressable,
+  ScrollView,
+} from "react-native";
 import { Link, router, useLoaderData } from "expo-router";
 import Head from "expo-router/head";
 import {
@@ -36,8 +42,24 @@ export default function Landing() {
   const { t, lang } = useLocale();
   const compact = useCompact();
   const { c } = useTheme();
+  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const useCasesOffset = useRef(0);
+  async function showUseCases() {
+    const reduced = await AccessibilityInfo.isReduceMotionEnabled();
+    if (typeof document !== "undefined") {
+      document.getElementById("como-funciona")?.scrollIntoView({
+        behavior: reduced ? "instant" : "smooth",
+        block: "start",
+      });
+      return;
+    }
+    pageRef.current?.scrollTo({
+      y: useCasesOffset.current,
+      animated: !reduced,
+    });
+  }
   return (
-    <Page>
+    <Page scrollRef={pageRef}>
       <Head>
         <title>INNEXA Vitrine — Catálogos e cardápios pelo WhatsApp</title>
         <meta
@@ -76,7 +98,7 @@ export default function Landing() {
           </Txt>
           <Row>
             <Button onPress={() => router.push("/signup")}>{t.start} ↗</Button>
-            <Button secondary onPress={() => router.push("/s/casa-do-cafe")}>
+            <Button secondary onPress={showUseCases}>
               {t.demo}
             </Button>
           </Row>
@@ -86,7 +108,14 @@ export default function Landing() {
         </View>
         <LandingPhones />
       </Row>
-      <LandingUseCases />
+      <View
+        nativeID="como-funciona"
+        onLayout={(event) => {
+          useCasesOffset.current = event.nativeEvent.layout.y;
+        }}
+      >
+        <LandingUseCases />
+      </View>
       <LandingAdminPreview />
       <View style={{ gap: 20 }}>
         <Txt size={32} bold>

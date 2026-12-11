@@ -175,3 +175,9 @@ Página inicial com dois celulares clicáveis mostrando capturas reais das demon
 Cards das demonstrações agora têm elevação leve e zoom de imagem ao passar o mouse, ação de explorar sempre visível e links reais com navegação por teclado. CSS respeita prefers-reduced-motion; sem dependência de hover no celular. Texto disponível nos três idiomas já suportados.
 
 Tipos, compilação e verificação de 44 arquivos públicos passaram. Navegador conferiu 360, 390, 640, 800 e 1440 px, separação vertical das seções, ausência de rolagem horizontal, abertura/fechamento da prévia, Enter nos links, hover e movimento reduzido. Revisão visual identificou e corrigiu uma sobreposição em largura intermediária; capturas finais inspecionadas.
+
+## Atalho da demonstração e painel em monitor — 11/12/2026
+
+O botão Ver demonstração no topo leva à seção Veja como a vitrine entra na sua rotina, sem sair da página. Rolagem respeita a preferência por movimento reduzido. Prévia administrativa apresentada em moldura de monitor, com recursos de produtos, personalização, pedidos/estoque e lojas/equipe ao lado no computador e abaixo no celular. Mantida a ampliação da captura com dados fictícios e o aviso de disponibilidade conforme o plano. Conteúdo nos três idiomas.
+
+Tipos e compilação passaram. Navegador conferiu 360, 390, 640, 800 e 1440 px, destino do botão, disposição do monitor, abertura/fechamento da prévia, teclado, hover e movimento reduzido. Capturas de computador e celular inspecionadas visualmente.

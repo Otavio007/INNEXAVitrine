@@ -248,11 +248,17 @@ export function Row({
     </View>
   );
 }
-export function Page({ children }: React.PropsWithChildren) {
+export function Page({
+  children,
+  scrollRef,
+}: React.PropsWithChildren<{
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
+}>) {
   const { c } = useTheme();
   const compact = useCompact();
   return (
     <ScrollView
+      ref={scrollRef}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{
         padding: compact ? 16 : 28,
