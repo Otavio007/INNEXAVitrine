@@ -1,5 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { View, Pressable, Linking, Modal, ScrollView } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  View,
+  Pressable,
+  Linking,
+  Platform,
+  Modal,
+  ScrollView,
+} from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
 import { publicStoreUrl } from "../domain/public-url";
@@ -52,6 +59,13 @@ export default function Dashboard() {
   const compact = useCompact();
   const [loading, setLoading] = useState(true);
   const { plan: requestedPlan } = useLocalSearchParams<{ plan?: string }>();
+  const selectedPlan =
+    requestedPlan === "pro" || requestedPlan === "business"
+      ? requestedPlan
+      : undefined;
+  const checkoutStarted = useRef(false);
+  const [checkoutRedirecting, setCheckoutRedirecting] = useState(false);
+  const [billingReady, setBillingReady] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingSyncEnabled, setBillingSyncEnabled] = useState(false);
   const [tab, setTab] = useState(
@@ -141,7 +155,11 @@ export default function Dashboard() {
       const client = db();
       const { data: session } = await client.auth.getSession();
       if (!session.session) {
-        router.replace("/auth");
+        router.replace(
+          selectedPlan
+            ? { pathname: "/auth", params: { plan: selectedPlan } }
+            : "/auth",
+        );
         return;
       }
       const results = await Promise.all([
@@ -255,8 +273,49 @@ export default function Dashboard() {
         setBillingEnabled(value?.enabled === true);
         setBillingSyncEnabled(value?.syncEnabled === true);
       })
-      .catch(() => setBillingEnabled(false));
+      .catch(() => setBillingEnabled(false))
+      .finally(() => setBillingReady(true));
   }, []);
+  useEffect(() => {
+    if (
+      loading ||
+      !org ||
+      busy ||
+      error ||
+      !billingReady ||
+      !selectedPlan ||
+      checkoutStarted.current
+    )
+      return;
+    checkoutStarted.current = true;
+    router.replace("/dashboard");
+    setTab("billing");
+    if (
+      org.owner_id !== currentUser ||
+      (subscription?.paid_until &&
+        new Date(subscription.paid_until) > new Date())
+    )
+      return;
+    if (!billingEnabled) {
+      setError(
+        "Sua loja foi criada. A contratação está temporariamente indisponível; tente novamente em Planos.",
+      );
+      return;
+    }
+    setCheckoutRedirecting(true);
+    void billing("change", selectedPlan).finally(() =>
+      setCheckoutRedirecting(false),
+    );
+  }, [
+    loading,
+    org?.id,
+    currentUser,
+    busy,
+    error,
+    billingReady,
+    billingEnabled,
+    selectedPlan,
+  ]);
   useEffect(() => {
     if (!selected) return;
     setName(selected.name);
@@ -402,7 +461,10 @@ export default function Dashboard() {
         });
         const json = await response.json();
         if (!response.ok) throw new Error(json.error);
-        if (json.url) await Linking.openURL(json.url);
+        if (json.url) {
+          if (Platform.OS === "web") window.location.assign(json.url);
+          else await Linking.openURL(json.url);
+        }
         incompleteSync = action === "sync" && json.complete === false;
       },
       action === "cancel"
@@ -469,6 +531,17 @@ export default function Dashboard() {
       </Txt>
     </>
   );
+  if (checkoutRedirecting)
+    return (
+      <Page>
+        <Card>
+          <Txt bold>Continuando para o pagamento...</Txt>
+          <Txt muted>
+            Seu plano será liberado após a confirmação do pagamento.
+          </Txt>
+        </Card>
+      </Page>
+    );
   if (loading)
     return (
       <Page>
@@ -497,13 +570,24 @@ export default function Dashboard() {
           <Txt size={30} bold>
             Vamos criar sua primeira loja.
           </Txt>
+          {selectedPlan && (
+            <Txt muted>
+              Plano {selectedPlan === "pro" ? "Pro" : "Business"} selecionado.
+              Após criar a loja, você continuará para o pagamento no Mercado
+              Pago.
+            </Txt>
+          )}
           {storeForm}
           <Notice message={error} error />
           <Button
             disabled={busy || !name || slug.length < 3 || !phone}
             onPress={setup}
           >
-            Criar loja gratuita
+            {busy
+              ? "Criando loja..."
+              : selectedPlan
+                ? "Criar loja e ir para pagamento"
+                : "Criar loja gratuita"}
           </Button>
         </Card>
       </Page>

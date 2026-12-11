@@ -23,6 +23,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   }>();
   const requestedPlan =
     plan === "pro" || plan === "business" ? plan : undefined;
+  const selectedPlanName = requestedPlan === "pro" ? "Pro" : "Business";
   const dashboardTarget = requestedPlan
     ? { pathname: "/dashboard" as const, params: { plan: requestedPlan } }
     : ("/dashboard" as const);
@@ -39,6 +40,13 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   const [busy, setBusy] = useState(false);
   const { t, lang } = useLocale();
   const compact = useCompact();
+  const signupLabel = requestedPlan
+    ? lang === "pt"
+      ? "Criar conta e continuar"
+      : lang === "es"
+        ? "Crear cuenta y continuar"
+        : "Create account and continue"
+    : t.signup;
   const copy =
     lang === "pt"
       ? {
@@ -110,7 +118,9 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
           email: registration.email,
           password: registration.password,
           options: {
-            emailRedirectTo: `${base}/auth`,
+            emailRedirectTo: requestedPlan
+              ? `${base}/auth?plan=${requestedPlan}`
+              : `${base}/auth`,
             data: registration.metadata,
           },
         });
@@ -168,6 +178,16 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
           </Txt>
           {mode === "signup" && (
             <>
+              {requestedPlan && (
+                <Txt bold size={13}>
+                  {lang === "pt"
+                    ? "Plano selecionado"
+                    : lang === "es"
+                      ? "Plan seleccionado"
+                      : "Selected plan"}
+                  : {selectedPlanName}
+                </Txt>
+              )}
               <Txt muted size={13}>
                 {copy.intro}
               </Txt>
@@ -261,7 +281,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             {busy
               ? t.loading
               : mode === "signup"
-                ? t.signup
+                ? signupLabel
                 : mode === "forgot"
                   ? t.sendInstructions
                   : mode === "reset"
@@ -283,7 +303,11 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
               <Pressable
                 onPress={() => {
                   setMode("login");
-                  router.replace("/auth");
+                  router.replace(
+                    requestedPlan
+                      ? { pathname: "/auth", params: { plan: requestedPlan } }
+                      : "/auth",
+                  );
                   setError("");
                 }}
               >
@@ -292,7 +316,18 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             )}
             {mode === "login" && (
               <>
-                <Pressable onPress={() => router.push("/signup")}>
+                <Pressable
+                  onPress={() =>
+                    router.push(
+                      requestedPlan
+                        ? {
+                            pathname: "/signup",
+                            params: { plan: requestedPlan },
+                          }
+                        : "/signup",
+                    )
+                  }
+                >
                   <Txt>{t.signup}</Txt>
                 </Pressable>
                 <Pressable onPress={() => setMode("forgot")}>

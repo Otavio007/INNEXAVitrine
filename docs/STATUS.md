@@ -134,3 +134,10 @@ Adicionado supabase/operations/billing_cron.sql, instalador opcional com Vault, 
 
 
 Configuração concluída em 11/12/2026: instalador corrigido aplicado pelo proprietário; segredo gravado no Vault e job innexa-billing-reconciliation ativo a cada minuto. Primeira execução SQL do agendador: succeeded. Nenhum job legado identificado. A chamada HTTP autenticada da rota foi validada separadamente com 200. Esse estado não comprova ainda um pagamento, entrega de webhook real ou renovação financeira; o teste com comprador permanece pendente.
+
+
+## Cadastro com plano selecionado
+
+Corrigido em 11/12/2026: seleção Pro/Business permanece ao alternar cadastro/login e no redirecionamento após autenticação. O cadastro exibe o plano; ao cadastrar a primeira loja, o botão indica continuidade para pagamento. Após salvar a loja/endereço, segue ao checkout sem pedir nova seleção. A intenção de checkout é consumida antes da solicitação para evitar repetição em atualizações da tela; falhas mostram mensagem e permitem nova tentativa manual. Contas com período já pago não disparam nova contratação automática. O fluxo Gratuito continua separado.
+
+Validação: tipos, compilação de produção e busca de credenciais públicas passaram. Pro em 390 px e Business em 1440 px testados no navegador com autenticação, banco e checkout simulados: uma solicitação de contratação por fluxo, sem cobrança real. Capturas inspecionadas.
