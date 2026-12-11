@@ -73,3 +73,6 @@ Executar uma vez supabase/operations/billing_cron.sql no SQL Editor. Esse arquiv
 A instalação fica separada das migrações portáveis porque requer pg_cron, pg_net e Vault do Supabase hospedado. O job contém somente a consulta ao Vault, sem segredo literal. Proteger também o acesso administrativo a logs de rede do banco. Conferir respostas HTTP e falhas na execução no painel Cron; lastSchedulerStatus indica apenas execução SQL, não aprovação de pagamento nem sucesso HTTP. Nenhum agendamento foi ativado apenas por publicar estes arquivos.
 
 Atualização dos cards: o Pro exibe R$ 29,90, por solicitação do proprietário; o checkout continua usando R$ 5 enquanto o teste estiver ativo.
+
+
+Estado confirmado em 11/12/2026: contratação e sincronização habilitadas em produção; instalador SQL aplicado, job automático configurado a cada minuto e primeira execução do agendador concluída. Proprietário confirmou o webhook de produção e seleção dos eventos. Pagamento real e entrega de evento com pagamento aprovado ainda precisam ser verificados pelo teste do comprador.

@@ -131,3 +131,6 @@ As flags locais continuam falsas. Ativação pública exige configuração das v
 Em 11/12/2026, /api/billing confirmou enabled=true e syncEnabled=true na Vercel. A rota de reconciliação rejeitou chamada sem autorização e respondeu 200 à chamada autenticada, sem contratos para processar. O proprietário confirmou URL de webhook de produção e eventos Planos e assinaturas/Pagamentos. Nenhuma cobrança real foi iniciada por esta verificação.
 
 Adicionado supabase/operations/billing_cron.sql, instalador opcional com Vault, pg_net e pg_cron, e comandos de configuração/status. Um delimitador ausente foi corrigido após erro reportado; teste PostgreSQL local do instalador passou com interfaces das extensões simuladas. Ativação remota ainda depende de executar o SQL corrigido e rodar billing:cron:configure; não presumir agendamento ativo somente por publicar.
+
+
+Configuração concluída em 11/12/2026: instalador corrigido aplicado pelo proprietário; segredo gravado no Vault e job innexa-billing-reconciliation ativo a cada minuto. Primeira execução SQL do agendador: succeeded. Nenhum job legado identificado. A chamada HTTP autenticada da rota foi validada separadamente com 200. Esse estado não comprova ainda um pagamento, entrega de webhook real ou renovação financeira; o teste com comprador permanece pendente.
