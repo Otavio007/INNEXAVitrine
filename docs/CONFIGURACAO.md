@@ -43,3 +43,8 @@ Publique a Edge Function `entitlements`, configure nela `ENTITLEMENTS_CRON_SECRE
 Guarde a estrutura SQL, as migrações e os dados demonstrativos no repositório. Exporte dados reais e arquivos separadamente, em área privada, incluindo as relações entre registros e os caminhos dos arquivos. Não coloque dados de clientes em um repositório público.
 
 Teste a restauração em outro ambiente e confira usuários, relacionamentos, pedidos e fotos. O backup de banco não inclui o conteúdo binário do Storage. Credenciais de autenticação e configurações dos provedores também exigem tratamento próprio. Migrar para outro motor, como MySQL, exige conversão e testes específicos.
+
+
+## Endereço público atual
+
+O endereço oficial é https://innexavitrine.vercel.app. Na Vercel, defina `APP_URL` e `EXPO_PUBLIC_APP_URL` com esse valor e faça uma nova publicação. Cadastre também o endereço e os redirecionamentos `/auth` e `/auth?mode=reset` no Supabase. O QR code e o link de compartilhamento usam esse endereço como padrão quando a configuração estiver ausente, inválida ou apontar para localhost. Um domínio HTTPS próprio configurado pode substituí-lo.

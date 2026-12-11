@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Pressable, Linking, Modal, ScrollView } from "react-native";
 import { router } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
+import { publicStoreUrl } from "../domain/public-url";
 import { db, rpc, configured } from "../lib/supabase";
 import {
   Page,
@@ -24,6 +25,7 @@ import { Reports } from "../ui/Reports";
 import { Categories } from "../ui/Categories";
 import { OpeningHoursFields } from "../ui/OpeningHoursFields";
 import { AddressFields } from "../ui/AddressFields";
+import { Checkbox } from "../ui/Checkbox";
 import { StoreAppearance } from "../ui/StoreAppearance";
 import {
   emptyAddress,
@@ -1051,23 +1053,39 @@ export default function Dashboard() {
                         maxLength={500}
                         multiline
                       />
-                      <Row>
-                        <Button
-                          secondary={!pickup}
-                          onPress={() => setPickup(!pickup)}
-                        >
-                          {pickup
-                            ? "✓ Retirada habilitada"
-                            : "Retirada desabilitada"}
-                        </Button>
-                        <Button
-                          secondary={!showPrices}
-                          onPress={() => setShowPrices(!showPrices)}
-                        >
-                          {showPrices
-                            ? "✓ Mostrar preços"
-                            : "Preços sob consulta"}
-                        </Button>
+                      <Row style={{ columnGap: 24, rowGap: 2 }}>
+                        {segment !== "food" && (
+                          <Checkbox
+                            label="Retirada"
+                            checked={pickup}
+                            onChange={setPickup}
+                          />
+                        )}
+                        <Checkbox
+                          label="Mostrar Preços"
+                          checked={showPrices}
+                          onChange={setShowPrices}
+                        />
+                        <Checkbox
+                          label="Loja Ativa"
+                          checked={published}
+                          onChange={setPublished}
+                        />
+                        {segment !== "food" && (
+                          <Checkbox
+                            label="Habilitar entrega"
+                            checked={delivery}
+                            onChange={(enabled) => {
+                              setDelivery(enabled);
+                              if (!enabled) setPickup(true);
+                            }}
+                          />
+                        )}
+                        <Checkbox
+                          label="Mostrar saldo"
+                          checked={stockVisible}
+                          onChange={setStockVisible}
+                        />
                       </Row>
                       <Txt bold>Pedidos pela vitrine</Txt>
                       <Row>
@@ -1098,30 +1116,6 @@ export default function Dashboard() {
                           onSaved={() => load(shop)}
                         />
                       )}
-                      <Row>
-                        <Button
-                          secondary={!published}
-                          onPress={() => setPublished(!published)}
-                        >
-                          {published ? "✓ Loja publicada" : "Loja oculta"}
-                        </Button>
-                        <Button
-                          secondary={!delivery}
-                          onPress={() => setDelivery(!delivery)}
-                        >
-                          {delivery
-                            ? "✓ Entrega habilitada"
-                            : "Somente retirada"}
-                        </Button>
-                        <Button
-                          secondary={!stockVisible}
-                          onPress={() => setStockVisible(!stockVisible)}
-                        >
-                          {stockVisible
-                            ? "✓ Mostrar saldo permitido"
-                            : "Ocultar saldo"}
-                        </Button>
-                      </Row>
                       {segment !== "food" && delivery && (
                         <Field
                           label={`Taxa de entrega (${currency})`}
@@ -1140,12 +1134,18 @@ export default function Dashboard() {
                   <Card>
                     <Txt bold>Compartilhe sua vitrine</Txt>
                     <QRCode
-                      value={`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}
+                      value={publicStoreUrl(
+                        selected.slug,
+                        process.env.EXPO_PUBLIC_APP_URL,
+                      )}
                       size={160}
                     />
-                    <Txt
-                      selectable
-                    >{`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}</Txt>
+                    <Txt selectable>
+                      {publicStoreUrl(
+                        selected.slug,
+                        process.env.EXPO_PUBLIC_APP_URL,
+                      )}
+                    </Txt>
                     <Txt muted size={12}>
                       Confira o endereço final de produção antes de imprimir o
                       QR code.
