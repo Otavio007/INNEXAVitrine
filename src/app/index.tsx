@@ -117,51 +117,6 @@ export default function Landing() {
         <LandingUseCases />
       </View>
       <LandingAdminPreview />
-      <View style={{ gap: 20 }}>
-        <Txt size={32} bold>
-          {t.demo}
-        </Txt>
-        <Row style={{ alignItems: "stretch" }}>
-          {[demoShops["casa-do-cafe"], demoShops["atelier-urbano"]].map((s) => (
-            <Link key={s.id} href={`/s/${s.slug}`} asChild>
-              <Pressable
-                testID={`landing-demo-card-${s.slug}`}
-                accessibilityRole="link"
-                style={{ flex: 1, minWidth: 280, borderRadius: 12 }}
-              >
-                <Card>
-                  <View style={{ borderRadius: 10, overflow: "hidden" }}>
-                    <Image
-                      testID={`landing-demo-image-${s.slug}`}
-                      source={{ uri: s.cover }}
-                      style={{ width: "100%", height: 220 }}
-                      accessibilityLabel={s.name}
-                    />
-                  </View>
-                  <Badge>{s.segment === "food" ? t.menu : t.catalogue}</Badge>
-                  <Txt size={25} bold>
-                    {s.name} ↗
-                  </Txt>
-                  <Txt muted>{t.demoLabel}</Txt>
-                  <Row style={{ justifyContent: "space-between" }}>
-                    <Txt bold size={13} style={{ color: c.primary }}>
-                      {lang === "pt"
-                        ? "Explorar demonstração"
-                        : lang === "es"
-                          ? "Explorar demostración"
-                          : "Explore demo"}
-                    </Txt>
-                    <Txt size={18} style={{ color: c.primary }}>
-                      ↗
-                    </Txt>
-                  </Row>
-                </Card>
-              </Pressable>
-            </Link>
-          ))}
-        </Row>
-      </View>
-      <LandingIntegration />
       <View style={{ gap: 20, paddingVertical: 30 }}>
         <Txt size={32} bold>
           {t.plans}
@@ -222,6 +177,51 @@ export default function Landing() {
           ))}
         </Row>
       </View>
+      <View style={{ gap: 20 }}>
+        <Txt size={32} bold>
+          {t.demo}
+        </Txt>
+        <Row style={{ alignItems: "stretch" }}>
+          {[demoShops["casa-do-cafe"], demoShops["atelier-urbano"]].map((s) => (
+            <Link key={s.id} href={`/s/${s.slug}`} asChild>
+              <Pressable
+                testID={`landing-demo-card-${s.slug}`}
+                accessibilityRole="link"
+                style={{ flex: 1, minWidth: 280, borderRadius: 12 }}
+              >
+                <Card>
+                  <View style={{ borderRadius: 10, overflow: "hidden" }}>
+                    <Image
+                      testID={`landing-demo-image-${s.slug}`}
+                      source={{ uri: s.cover }}
+                      style={{ width: "100%", height: 220 }}
+                      accessibilityLabel={s.name}
+                    />
+                  </View>
+                  <Badge>{s.segment === "food" ? t.menu : t.catalogue}</Badge>
+                  <Txt size={25} bold>
+                    {s.name} ↗
+                  </Txt>
+                  <Txt muted>{t.demoLabel}</Txt>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <Txt bold size={13} style={{ color: c.primary }}>
+                      {lang === "pt"
+                        ? "Explorar demonstração"
+                        : lang === "es"
+                          ? "Explorar demostración"
+                          : "Explore demo"}
+                    </Txt>
+                    <Txt size={18} style={{ color: c.primary }}>
+                      ↗
+                    </Txt>
+                  </Row>
+                </Card>
+              </Pressable>
+            </Link>
+          ))}
+        </Row>
+      </View>
+      <LandingIntegration />
       <Card>
         <Txt size={27} bold>
           {lang === "pt"
