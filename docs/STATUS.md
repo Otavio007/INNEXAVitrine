@@ -148,3 +148,12 @@ Validação: tipos, compilação de produção e busca de credenciais públicas 
 Em 11/12/2026, a API real rejeitou status canceled com HTTP 400 e mensagem de parâmetro inválido, apesar da documentação indicar essa grafia. A mesma assinatura Pro de teste aceitou cancelled com HTTP 200. Renovação cancelada e estado confirmado por GET; período pago até 11/01/2027 preservado no banco. Nenhum estorno solicitado.
 
 Código passa a enviar cancelled e aceita ambas as grafias na leitura. Só tenta a alternativa canceled quando o provedor responde explicitamente que a grafia é inválida; falhas de rede e outros erros não provocam repetição automática. O bloqueio de novas cobranças continua permitindo somente o cancelamento puro, sem alteração de preço ou outras propriedades. Adicionados testes específicos e removida a mensagem inadequada sobre liberação do plano nos erros genéricos do provedor.
+
+
+## Preço normal e controles da conta — 11/12/2026
+
+Pro restaurado para R$ 29,90/mês no catálogo do Mercado Pago e no Supabase, com confirmação por leitura nos dois serviços. Business permanece R$ 49,90. Contratos individuais existentes não foram reajustados. O script administrativo de preços aceita --update-provider apenas no modo restore, validando o catálogo e o preço anterior antes de alterar.
+
+Botão de cancelar renovação agora usa variante vermelha com texto contrastante. Em Minha conta, email fica somente para leitura, com explicação sobre seu uso no login; salvar perfil não chama mais alteração de email na autenticação. Nome e idioma continuam editáveis.
+
+Validação: tipos e compilação passaram, arquivos públicos sem segredos. Fluxos simulados no navegador em 390 e 1440 px confirmaram botão vermelho, email não editável e salvamento de perfil sem chamadas de alteração à autenticação. Capturas inspecionadas.

@@ -1510,7 +1510,7 @@ export default function Dashboard() {
               !subscription.cancel_at_period_end &&
               org.owner_id === currentUser && (
                 <Button
-                  secondary
+                  danger
                   disabled={busy}
                   onPress={() => billing("cancel")}
                 >

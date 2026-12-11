@@ -13,7 +13,46 @@ async function main() {
   const cents = mode === "test" ? 500 : 2990;
   const sourceId = sourcePlanId("pro");
   const merchant = await mp("/users/me");
-  const remote = await mp("/preapproval_plan/" + encodeURIComponent(sourceId));
+  let remote = await mp("/preapproval_plan/" + encodeURIComponent(sourceId));
+  if (process.argv.includes("--update-provider") && mode === "restore") {
+    // Administrative catalogue restoration only; never modify individual contracts.
+    const previous = Number(remote.auto_recurring?.transaction_amount) * 100;
+    if (![500, 2990].includes(Math.round(previous)))
+      throw new Error("Preço anterior do Pro inesperado.");
+    assertCataloguePlan(
+      remote,
+      sourceId,
+      Math.round(previous),
+      String(merchant.id),
+    );
+    if (Math.round(previous) !== cents) {
+      const response = await fetch(
+        "https://api.mercadopago.com/preapproval_plan/" +
+          encodeURIComponent(sourceId),
+        {
+          method: "PUT",
+          headers: {
+            Authorization:
+              "Bearer " + process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim(),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            auto_recurring: {
+              transaction_amount: cents / 100,
+              currency_id: "BRL",
+            },
+          }),
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok)
+        throw new Error(
+          "Não foi possível restaurar o catálogo no Mercado Pago: " +
+            response.status,
+        );
+      remote = await mp("/preapproval_plan/" + encodeURIComponent(sourceId));
+    }
+  }
   assertCataloguePlan(remote, sourceId, cents, String(merchant.id));
   const db = serverDb();
   const result = await db

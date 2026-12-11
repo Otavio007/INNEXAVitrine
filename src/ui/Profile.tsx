@@ -44,13 +44,7 @@ export function Profile() {
         .from("profiles")
         .upsert({ id: data.user.id, full_name: name.trim(), locale });
       if (error) throw error;
-      if (email !== data.user.email) {
-        const { error } = await db().auth.updateUser({ email });
-        if (error) throw error;
-        setNotice(
-          "Perfil salvo. Confirme a alteração de email pelas instruções recebidas.",
-        );
-      } else setNotice("Perfil salvo.");
+      setNotice("Perfil salvo.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -71,10 +65,13 @@ export function Profile() {
       <Field
         label="Email"
         value={email}
-        onChangeText={setEmail}
+        editable={false}
         autoCapitalize="none"
         keyboardType="email-address"
       />
+      <Txt muted size={12}>
+        O email é usado para entrar na conta e não pode ser alterado aqui.
+      </Txt>
       <Txt bold>Idioma preferido</Txt>
       {registration.whatsapp && (
         <Txt muted>WhatsApp: +{registration.whatsapp}</Txt>

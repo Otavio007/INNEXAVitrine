@@ -34,6 +34,7 @@ export const colors = {
   primary: "#1765f3",
   light: "#edf3ff",
   green: "#148266",
+  danger: "#b91c1c",
 };
 const ThemeContext = createContext({ dark: false, toggle: () => {} });
 export function ThemeProvider({ children }: React.PropsWithChildren) {
@@ -111,11 +112,13 @@ export function Button({
   children,
   onPress,
   secondary = false,
+  danger = false,
   disabled = false,
   style,
 }: React.PropsWithChildren<{
   onPress: () => void;
   secondary?: boolean;
+  danger?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
 }>) {
@@ -133,7 +136,11 @@ export function Button({
           borderRadius: 8,
           alignSelf: "flex-start",
           maxWidth: "100%",
-          backgroundColor: secondary ? c.light : c.primary,
+          backgroundColor: danger
+            ? colors.danger
+            : secondary
+              ? c.light
+              : c.primary,
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
           alignItems: "center",
           justifyContent: "center",
@@ -144,7 +151,13 @@ export function Button({
       <Txt
         size={13}
         bold
-        style={{ color: secondary ? c.primary : readableOn(c.primary) }}
+        style={{
+          color: danger
+            ? readableOn(colors.danger)
+            : secondary
+              ? c.primary
+              : readableOn(c.primary),
+        }}
       >
         {children}
       </Txt>

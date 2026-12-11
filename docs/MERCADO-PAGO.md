@@ -76,3 +76,6 @@ Atualização dos cards: o Pro exibe R$ 29,90, por solicitação do proprietári
 
 
 Estado confirmado em 11/12/2026: contratação e sincronização habilitadas em produção; instalador SQL aplicado, job automático configurado a cada minuto e primeira execução do agendador concluída. Proprietário confirmou o webhook de produção e seleção dos eventos. Pagamento real e entrega de evento com pagamento aprovado ainda precisam ser verificados pelo teste do comprador.
+
+
+Preço normal restaurado em 11/12/2026: Pro R$ 29,90/mês confirmado no provedor e no banco. Para restaurar também o catálogo do provedor pelo comando administrativo, usar npm run billing:price:restore -- --update-provider. Esse comando aceita somente restauração do preço de referência 5,00/29,90 para 29,90 e não altera recorrências individuais.
