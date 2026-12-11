@@ -1396,7 +1396,7 @@ export default function Dashboard() {
                     {p.name}
                   </Txt>
                   <Txt size={30} bold>
-                    {money(p.price_cents)}
+                    {money(p.id === "pro" ? 2990 : p.price_cents)}
                     <Txt muted size={13}>
                       /mês
                     </Txt>

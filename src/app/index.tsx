@@ -274,7 +274,7 @@ export default function Landing() {
             >
               <Badge>{p.name}</Badge>
               <Txt size={36} bold>
-                {money(p.price)}
+                {money(p.id === "pro" ? 2990 : p.price)}
                 <Txt muted size={13}>
                   {" "}
                   / {lang === "pt" ? "mês" : lang === "es" ? "mes" : "month"}

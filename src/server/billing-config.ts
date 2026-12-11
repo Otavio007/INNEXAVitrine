@@ -47,33 +47,42 @@ export function assertCataloguePlan(
 export function billingLiveMode() {
   return process.env.MERCADO_PAGO_ENVIRONMENT !== "test";
 }
-export function billingCreationEnabled() {
-  if (
-    process.env.BILLING_ENABLED !== "true" ||
-    process.env.BILLING_WEBHOOKS_ENABLED !== "true" ||
-    process.env.BILLING_RECONCILIATION_ENABLED !== "true" ||
-    !process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() ||
-    !process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim() ||
-    (process.env.ENTITLEMENTS_CRON_SECRET?.length ?? 0) < 32
-  )
-    return false;
+// Return only variable names and fixed reasons, never credential values.
+export function billingConfigurationIssues() {
+  const issues: string[] = [];
+  for (const key of [
+    "BILLING_ENABLED",
+    "BILLING_WEBHOOKS_ENABLED",
+    "BILLING_RECONCILIATION_ENABLED",
+  ])
+    if (process.env[key] !== "true") issues.push(key + ":expected_true");
+  for (const key of [
+    "MERCADO_PAGO_ACCESS_TOKEN",
+    "MERCADO_PAGO_WEBHOOK_SECRET",
+  ])
+    if (!process.env[key]?.trim()) issues.push(key + ":missing");
+  if ((process.env.ENTITLEMENTS_CRON_SECRET?.length ?? 0) < 32)
+    issues.push("ENTITLEMENTS_CRON_SECRET:minimum_32_characters");
   try {
     const url = new URL(process.env.APP_URL || "");
-    if (url.protocol !== "https:" || url.hostname === "localhost") return false;
+    if (url.protocol !== "https:" || url.hostname === "localhost")
+      issues.push("APP_URL:public_https_required");
   } catch {
-    return false;
+    issues.push("APP_URL:public_https_required");
   }
-  if (
-    !billingLiveMode() &&
-    (!process.env.MERCADO_PAGO_PLAN_PRO_ID ||
-      !process.env.MERCADO_PAGO_PLAN_BUSINESS_ID ||
-      Object.values(sourcePlans).includes(
-        process.env.MERCADO_PAGO_PLAN_PRO_ID,
-      ) ||
-      Object.values(sourcePlans).includes(
-        process.env.MERCADO_PAGO_PLAN_BUSINESS_ID,
-      ))
-  )
-    return false;
-  return true;
+  if (!billingLiveMode()) {
+    for (const key of [
+      "MERCADO_PAGO_PLAN_PRO_ID",
+      "MERCADO_PAGO_PLAN_BUSINESS_ID",
+    ])
+      if (
+        !process.env[key] ||
+        Object.values(sourcePlans).includes(process.env[key]!)
+      )
+        issues.push(key + ":test_plan_required");
+  }
+  return issues;
+}
+export function billingCreationEnabled() {
+  return billingConfigurationIssues().length === 0;
 }

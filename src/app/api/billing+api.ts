@@ -10,6 +10,7 @@ import {
   sourcePlanId,
   assertCataloguePlan,
   billingCreationEnabled,
+  billingConfigurationIssues,
   billingLiveMode,
 } from "../../server/billing-config";
 import {
@@ -29,6 +30,7 @@ export function GET() {
   return Response.json(
     {
       enabled: billingCreationEnabled(),
+      configurationIssues: billingConfigurationIssues(),
       syncEnabled: process.env.BILLING_WEBHOOKS_ENABLED === "true",
     },
     { headers: { "Cache-Control": "no-store" } },
