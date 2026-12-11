@@ -18,6 +18,7 @@ import { useLocale } from "../lib/i18n";
 import { money } from "../domain/commerce";
 import { publicPlans, planBulletPoints } from "../lib/plans";
 import { demoShops } from "../data/demo";
+import { LandingUseCases, LandingIntegration } from "../ui/LandingUseCases";
 export async function loader() {
   try {
     return { plans: await publicPlans(), plansUnavailable: false };
@@ -130,88 +131,7 @@ export default function Landing() {
           </View>
         </View>
       </Row>
-      <View style={{ gap: 12, paddingVertical: 24 }}>
-        <Txt size={13} bold style={{ color: c.primary }}>
-          {lang === "pt"
-            ? "SIMPLES POR FORA. COMPLETO POR DENTRO."
-            : lang === "es"
-              ? "FÁCIL DE USAR. COMPLETO POR DENTRO."
-              : "SIMPLE TO USE. BUILT TO DO MORE."}
-        </Txt>
-        <Txt size={32} bold>
-          {lang === "pt"
-            ? "Menos complicação. Mais organização."
-            : lang === "es"
-              ? "Menos complicaciones. Más organización."
-              : "Less complexity. More organisation."}
-        </Txt>
-        <Row style={{ alignItems: "stretch" }}>
-          {(lang === "pt"
-            ? [
-                [
-                  "▦",
-                  "Catálogo que valoriza",
-                  "Fotos, categorias, variações e busca para encontrar tudo com facilidade.",
-                ],
-                [
-                  "↗",
-                  "Conversa que continua",
-                  "O cliente escolhe os itens e leva a solicitação organizada para o seu WhatsApp.",
-                ],
-                [
-                  "◫",
-                  "Controle em um lugar",
-                  "Gerencie lojas, equipe, pedidos e estoque no seu próprio painel.",
-                ],
-              ]
-            : lang === "es"
-              ? [
-                  [
-                    "▦",
-                    "Un catálogo atractivo",
-                    "Fotos, categorías, variantes y búsqueda.",
-                  ],
-                  [
-                    "↗",
-                    "Conversaciones organizadas",
-                    "El cliente elige y continúa por WhatsApp.",
-                  ],
-                  [
-                    "◫",
-                    "Todo en un lugar",
-                    "Gestiona tiendas, equipo, pedidos e inventario.",
-                  ],
-                ]
-              : [
-                  [
-                    "▦",
-                    "A catalogue that stands out",
-                    "Photos, categories, variants and search.",
-                  ],
-                  [
-                    "↗",
-                    "Keep the conversation going",
-                    "Customers choose items and continue on WhatsApp.",
-                  ],
-                  [
-                    "◫",
-                    "Everything in one place",
-                    "Manage stores, team, orders and inventory.",
-                  ],
-                ]
-          ).map(([icon, title, text]) => (
-            <Card key={title} style={{ flex: 1, minWidth: 240 }}>
-              <Txt size={28} style={{ color: c.primary }}>
-                {icon}
-              </Txt>
-              <Txt size={20} bold>
-                {title}
-              </Txt>
-              <Txt muted>{text}</Txt>
-            </Card>
-          ))}
-        </Row>
-      </View>
+      <LandingUseCases />
       <View style={{ gap: 20 }}>
         <Txt size={32} bold>
           {t.demo}
@@ -239,6 +159,7 @@ export default function Landing() {
           ))}
         </Row>
       </View>
+      <LandingIntegration />
       <View style={{ gap: 20, paddingVertical: 30 }}>
         <Txt size={32} bold>
           {t.plans}

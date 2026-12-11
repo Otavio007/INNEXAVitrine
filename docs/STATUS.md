@@ -157,3 +157,12 @@ Pro restaurado para R$ 29,90/mês no catálogo do Mercado Pago e no Supabase, co
 Botão de cancelar renovação agora usa variante vermelha com texto contrastante. Em Minha conta, email fica somente para leitura, com explicação sobre seu uso no login; salvar perfil não chama mais alteração de email na autenticação. Nome e idioma continuam editáveis.
 
 Validação: tipos e compilação passaram, arquivos públicos sem segredos. Fluxos simulados no navegador em 390 e 1440 px confirmaram botão vermelho, email não editável e salvamento de perfil sem chamadas de alteração à autenticação. Capturas inspecionadas.
+
+
+## Benefícios por segmento na página inicial
+
+Atualizada a apresentação para restaurantes/cafés e lojas: passos do pedido pelo link ou QR Code, mesa no cardápio, seleção de produtos, retirada/entrega quando habilitadas, registro da solicitação no painel antes do WhatsApp e confirmação pelo estabelecimento. Botões específicos abrem cada demonstração. Recursos condicionados ao plano e às configurações, sem prometer resultados comerciais.
+
+Incluída seção de consulta de integração com sistemas de gestão pelo WhatsApp da Innexa. O texto informa viabilidade sujeita aos recursos/permissões do sistema atual e desenvolvimento separado, com escopo e orçamento próprios. Não foi implementada nem anunciada uma API pronta ou sincronização automática; a ideia futura permanece separada.
+
+Conteúdo em português, inglês e espanhol. Tipos, compilação e verificação de segredos passaram. Navegador validou 360, 390 e 1440 px, ausência de rolagem horizontal, links dos dois exemplos, mensagem de contato simulada e alternância de idiomas. Capturas revisadas. Nenhuma mensagem foi enviada.
