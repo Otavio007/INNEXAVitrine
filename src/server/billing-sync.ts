@@ -1,6 +1,6 @@
 import { nextMonth } from "../domain/billing";
 import { moneyCents } from "./billing-config";
-import { mp } from "./mercadopago";
+import { mp, MercadoPagoError } from "./mercadopago";
 import type { serverDb } from "./db";
 export type Contract = {
   id: string;
@@ -274,10 +274,22 @@ export async function cancelProviderContract(
   client: MpClient = mp,
 ) {
   const current = await syncProviderState(providerId, store, client);
-  if (!["canceled", "cancelled"].includes(current.provider.status))
-    await client("/preapproval/" + encodeURIComponent(providerId), "PUT", {
-      status: "canceled",
-    });
+  if (!["canceled", "cancelled"].includes(current.provider.status)) {
+    const path = "/preapproval/" + encodeURIComponent(providerId);
+    try {
+      // Production API accepts "cancelled"; some documentation uses "canceled".
+      await client(path, "PUT", { status: "cancelled" });
+    } catch (error) {
+      // Retry the alternate spelling only for an explicit invalid-status reply.
+      // Never repeat ambiguous network failures or unrelated payment errors.
+      if (
+        !(error instanceof MercadoPagoError) ||
+        !error.invalidCancellationStatus
+      )
+        throw error;
+      await client(path, "PUT", { status: "canceled" });
+    }
+  }
   const confirmed = await syncProviderState(providerId, store, client);
   if (!["canceled", "cancelled"].includes(confirmed.provider.status))
     throw new Error("Cancelamento ainda não confirmado pelo Mercado Pago.");

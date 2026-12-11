@@ -141,3 +141,10 @@ Configuração concluída em 11/12/2026: instalador corrigido aplicado pelo prop
 Corrigido em 11/12/2026: seleção Pro/Business permanece ao alternar cadastro/login e no redirecionamento após autenticação. O cadastro exibe o plano; ao cadastrar a primeira loja, o botão indica continuidade para pagamento. Após salvar a loja/endereço, segue ao checkout sem pedir nova seleção. A intenção de checkout é consumida antes da solicitação para evitar repetição em atualizações da tela; falhas mostram mensagem e permitem nova tentativa manual. Contas com período já pago não disparam nova contratação automática. O fluxo Gratuito continua separado.
 
 Validação: tipos, compilação de produção e busca de credenciais públicas passaram. Pro em 390 px e Business em 1440 px testados no navegador com autenticação, banco e checkout simulados: uma solicitação de contratação por fluxo, sem cobrança real. Capturas inspecionadas.
+
+
+## Correção do cancelamento — produção
+
+Em 11/12/2026, a API real rejeitou status canceled com HTTP 400 e mensagem de parâmetro inválido, apesar da documentação indicar essa grafia. A mesma assinatura Pro de teste aceitou cancelled com HTTP 200. Renovação cancelada e estado confirmado por GET; período pago até 11/01/2027 preservado no banco. Nenhum estorno solicitado.
+
+Código passa a enviar cancelled e aceita ambas as grafias na leitura. Só tenta a alternativa canceled quando o provedor responde explicitamente que a grafia é inválida; falhas de rede e outros erros não provocam repetição automática. O bloqueio de novas cobranças continua permitindo somente o cancelamento puro, sem alteração de preço ou outras propriedades. Adicionados testes específicos e removida a mensagem inadequada sobre liberação do plano nos erros genéricos do provedor.

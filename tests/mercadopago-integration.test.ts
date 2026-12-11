@@ -355,7 +355,7 @@ test("Mercado Pago: checkout individual, webhooks assinados, renovação, cancel
     payload?: unknown,
   ) => {
     if (method === "PUT") {
-      assert.deepEqual(payload, { status: "canceled" });
+      assert.deepEqual(payload, { status: "cancelled" });
       cancellations++;
       clock += 1000;
       provider.status = "canceled";

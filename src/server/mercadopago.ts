@@ -1,4 +1,14 @@
 import { billingCreationEnabled } from "./billing-config";
+export class MercadoPagoError extends Error {
+  constructor(
+    public status: number,
+    public invalidCancellationStatus = false,
+  ) {
+    super(
+      `Mercado Pago retornou ${status}. Não foi possível concluir a solicitação; confira a situação da assinatura.`,
+    );
+  }
+}
 export async function mp(
   path: string,
   method = "GET",
@@ -12,7 +22,9 @@ export async function mp(
     payload &&
     typeof payload === "object" &&
     Object.keys(payload).length === 1 &&
-    (payload as { status?: string }).status === "canceled";
+    ["cancelled", "canceled"].includes(
+      (payload as { status?: string }).status ?? "",
+    );
   if (verb !== "GET" && !cancellation && !billingCreationEnabled())
     throw new Error(
       "Cobranças desativadas. Nenhum contrato foi criado ou alterado.",
@@ -29,10 +41,16 @@ export async function mp(
     },
     ...(payload ? { body: JSON.stringify(payload) } : {}),
   });
-  if (!response.ok)
-    throw new Error(
-      `Mercado Pago retornou ${response.status}. Nenhuma liberação deve ser presumida; confira a assinatura.`,
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw new MercadoPagoError(
+      response.status,
+      response.status === 400 &&
+        /^Invalid preapproval status param:\s*(cancelled|canceled)$/i.test(
+          detail?.message ?? "",
+        ),
     );
+  }
   return response.json();
 }
 export async function verifySignature(
