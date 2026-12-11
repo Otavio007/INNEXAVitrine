@@ -7,8 +7,7 @@
     "userInterfaceStyle": "automatic",
     "web": {
       "output": "server",
-      "bundler": "metro",
-      "favicon": "./public/favicon.png"
+      "bundler": "metro"
     },
     "plugins": [
       "expo-router",

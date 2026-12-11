@@ -1,19 +1,30 @@
 import React from "react";
 import { Stack } from "expo-router";
+import Head from "expo-router/head";
 import { ThemeProvider } from "../ui/theme";
 import { LocaleProvider } from "../lib/i18n";
 export { ErrorBoundary } from "expo-router";
 export default function Layout() {
   return (
-    <ThemeProvider>
-      <LocaleProvider>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: "#f5f7fb" },
-          }}
+    <>
+      <Head>
+        <link
+          rel="icon"
+          type="image/x-icon"
+          sizes="16x16 32x32 48x48"
+          href="/innexa-vitrine-v2.ico"
         />
-      </LocaleProvider>
-    </ThemeProvider>
+      </Head>
+      <ThemeProvider>
+        <LocaleProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: "#f5f7fb" },
+            }}
+          />
+        </LocaleProvider>
+      </ThemeProvider>
+    </>
   );
 }
