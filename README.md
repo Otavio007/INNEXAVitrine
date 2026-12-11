@@ -65,3 +65,15 @@ Resultados sem credenciais ficam em `qa/browser-results.json` e `qa/supabase-res
 Consulte [docs/STATUS.md](docs/STATUS.md) para distinguir código implementado, validação concluída e pendências. Cobranças permanecem desabilitadas até a homologação. Não coloque credenciais, dados de clientes ou backups reais no repositório.
 
 Plano aprovado: [INNEXA Vitrine — plano de desenvolvimento](https://chatgpt.com/space/page_261ff3e420c48191b975afce4e9870d4).
+
+
+## Atualização: equipe, lojas e pedidos nas mesas
+
+Para um Supabase que já recebeu as migrações 001–016, execute uma vez, nesta ordem, no SQL Editor:
+
+1. `supabase/migrations/202612100017_team_access.sql` — inativação e reativação da equipe.
+2. `supabase/migrations/202612100018_dining_cart.sql` — carrinho opcional, CPF/mesa e total das comandas abertas.
+
+Não execute `schema.sql` novamente no banco existente. Atualizar somente o GitHub/Vercel não aplica essas migrações. Elas estão testadas localmente, mas ainda precisam ser executadas no Supabase remoto.
+
+`npm run test:management` verifica as telas com dados simulados. `npm run test:web` verifica os cardápios, catálogo e modo de consulta. Mercado Pago permanece desativado.

@@ -387,6 +387,10 @@ try {
       );
       await page.getByText("Lojas", { exact: true }).first().click();
       await page
+        .getByRole("button", { name: "Editar loja", exact: true })
+        .first()
+        .click();
+      await page
         .getByRole("textbox", { name: "CEP", exact: true })
         .fill("01001-000");
       await page
@@ -409,6 +413,10 @@ try {
         .fill("10");
       await page.getByRole("button", { name: "Salvar", exact: true }).click();
       await page.getByRole("alert").filter({ hasText: "Salvo." }).waitFor();
+      await page
+        .getByRole("button", { name: "Editar loja", exact: true })
+        .first()
+        .click();
       await page
         .getByRole("textbox", { name: "Fundo", exact: true })
         .fill("#edf2f4");

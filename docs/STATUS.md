@@ -62,3 +62,25 @@ Os testes reais usam dados temporários identificados e os removem ao final. Nã
 9. Concluir a revisão dos textos legais e os dados do fornecedor, verificar a hospedagem comercial elegível e publicar o projeto próprio na Vercel.
 
 A lista de pendências mantém o escopo completo acordado. As etapas internas não autorizam vender uma versão incompleta como se estivesse finalizada.
+
+
+## Equipe e lojas
+
+- Proprietário consulta os emails reais da equipe; quando indisponível, a interface informa isso e mantém a ação de inativar.
+- Inativação de funcionário preserva conta, histórico, lojas e permissões; bloqueia o acesso à empresa inclusive com sessão existente. Reativação respeita o limite de usuários ativos. Não bloqueia eventuais acessos a outras empresas.
+- Lojas abrem em listagem, com nova loja, edição, vitrine e ativação/desativação com confirmação. Desativar oculta a vitrine sem excluir dados.
+- Depende de aplicar a migração 202612100017_team_access.sql no Supabase existente.
+- Verificação local: 27 testes passaram, incluindo isolamento e reativação da equipe.
+
+Fluxos visuais de lojas e equipe testados com dados simulados em 390 e 1440 px: listagem, edição, cadastro novo, ativação/desativação, email ausente e inativação/reativação. Capturas inspecionadas.
+
+
+## Cardápio por mesa e carrinho opcional
+
+Carrinho flutuante no canto superior direito, com ícone e contador. No modelo alimentação: nome, CPF válido e mesa obrigatórios; observação opcional. Sem entrega, retirada, endereço ou preferência de pagamento. CPF fica mascarado no painel e na mensagem de WhatsApp; não é publicado no cardápio. Não é salvo no navegador. Pedidos abertos do mesmo CPF e mesa somam em comandas; cada solicitação mantém histórico, estado e estoque próprios. Concluídos e cancelados saem da soma. Produtos iguais no carrinho somam quantidades apenas quando opções e observação também coincidem.
+
+Lojista escolhe Com carrinho ou Sem carrinho; consulta sem carrinho também rejeita pedidos no servidor. Campo renomeado para URL da vitrine (nome que vai aparecer no link). Demo de consulta: /s/cardapio-consulta.
+
+Banco existente: aplicar 202612100017_team_access.sql e depois 202612100018_dining_cart.sql antes de usar esta versão. Migrações ainda pendentes no Supabase remoto; schema.sql é apenas para instalação nova.
+
+Validação final desta atualização: 29 testes locais passaram; compilação e tipos sem erros; fluxos públicos testados em 390 e 1440 px, incluindo carrinho fixo no canto superior durante a rolagem, nome/CPF/mesa e consulta sem carrinho. Telas de lojas e equipe verificadas com dados simulados. Nenhuma migração desta atualização foi aplicada no Supabase remoto.

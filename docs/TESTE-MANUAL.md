@@ -49,3 +49,23 @@ Na pasta do projeto, execute `npm run build` e depois `npm run preview`. Caso a 
 ## Antes de vender
 
 Esta versão é destinada à validação. A lista atual de pendências está em `docs/STATUS.md`, incluindo email, permissões específicas, administração, publicação, backup e revisão legal. Mercado Pago permanece fora desta rodada por decisão do proprietário.
+
+
+## Equipe e lojas
+
+- Proprietário consulta os emails reais da equipe; quando indisponível, a interface informa isso e mantém a ação de inativar.
+- Inativação de funcionário preserva conta, histórico, lojas e permissões; bloqueia o acesso à empresa inclusive com sessão existente. Reativação respeita o limite de usuários ativos. Não bloqueia eventuais acessos a outras empresas.
+- Lojas abrem em listagem, com nova loja, edição, vitrine e ativação/desativação com confirmação. Desativar oculta a vitrine sem excluir dados.
+- Depende de aplicar a migração 202612100017_team_access.sql no Supabase existente.
+- Verificação local: 27 testes passaram, incluindo isolamento e reativação da equipe.
+
+
+## Pedidos dentro do restaurante
+
+1. Em Lojas → Editar loja, selecionar Alimentação e Com carrinho. Salvar.
+2. Conferir ícone e contador no canto superior direito durante a rolagem. Adicionar o mesmo item com as mesmas opções duas vezes e verificar quantidade somada.
+3. Carrinho deve pedir nome, CPF válido e mesa (1–9999), além de observação opcional. Não deve oferecer entrega, retirada, endereço ou pagamento.
+4. Enviar dois pedidos com mesmo CPF e mesa: painel soma em Comandas abertas, mantendo pedidos separados. Outra mesa fica separada. Concluir/cancelar remove o pedido da soma.
+5. Trocar para Sem carrinho: consultar detalhes continua possível, mas botão de carrinho e envio desaparecem. O servidor também deve rejeitar novas solicitações.
+6. Comércio mantém entrega/retirada e campos próprios.
+7. CPF completo não deve aparecer em URL, analytics, cardápio público ou mensagem de WhatsApp.

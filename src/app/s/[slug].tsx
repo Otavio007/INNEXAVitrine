@@ -8,6 +8,8 @@ import {
   Linking,
 } from "react-native";
 import Head from "expo-router/head";
+import Svg, { Path, Circle } from "react-native-svg";
+import { formatCpf, validateDiningBuyer } from "../../domain/dining";
 import { useLoaderData, router, type ErrorBoundaryProps } from "expo-router";
 import { fetchShop } from "../../lib/supabase";
 import { useLocale, LocaleProvider } from "../../lib/i18n";
@@ -82,6 +84,8 @@ function Storefront({ shop }: { shop: Shop }) {
   const { t, lang, setLang } = useLocale();
   const { c } = useTheme();
   const compact = useCompact();
+  const food = shop.segment === "food";
+  const cartEnabled = shop.cartEnabled !== false;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [selected, setSelected] = useState<Product | null>(null);
@@ -96,6 +100,8 @@ function Storefront({ shop }: { shop: Shop }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [buyer, setBuyer] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [tableNumber, setTableNumber] = useState("");
   const [address, setAddress] = useState("");
   const [fulfillment, setFulfillment] = useState(
     shop.pickup ? "pickup" : "delivery",
@@ -143,7 +149,7 @@ function Storefront({ shop }: { shop: Shop }) {
     setError("");
   }
   function add() {
-    if (!selected) return;
+    if (!selected || !cartEnabled) return;
     try {
       const line: CartLine = {
         key: `${Date.now()}-${Math.random()}`,
@@ -153,8 +159,23 @@ function Storefront({ shop }: { shop: Shop }) {
         addonIds: addons,
         note: itemNote,
       };
-      quoteCart(shop.products, [...cart, line]);
-      setCart([...cart, line]);
+      const matching = cart.find(
+        (item) =>
+          item.productId === line.productId &&
+          item.variantId === line.variantId &&
+          item.note === line.note &&
+          [...item.addonIds].sort().join(",") ===
+            [...line.addonIds].sort().join(","),
+      );
+      const next = matching
+        ? cart.map((item) =>
+            item.key === matching.key
+              ? { ...item, quantity: item.quantity + line.quantity }
+              : item,
+          )
+        : [...cart, line];
+      quoteCart(shop.products, next);
+      setCart(next);
       setSelected(null);
       setWa("");
       setRequestKey("");
@@ -166,6 +187,18 @@ function Storefront({ shop }: { shop: Shop }) {
   async function submit() {
     setError("");
     setNotice("");
+    if (!cartEnabled) return;
+    if (food) {
+      try {
+        validateDiningBuyer(buyer, cpf, tableNumber);
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+    } else if (!buyer.trim()) {
+      setError(t.buyer);
+      return;
+    }
     if (shop.demo) {
       setNotice(t.demoDone);
       return;
@@ -184,7 +217,13 @@ function Storefront({ shop }: { shop: Shop }) {
         body: JSON.stringify({
           storeId: shop.id,
           key,
-          buyer: { name: buyer, note, address, fulfillment, payment },
+          buyer: food
+            ? {
+                ...validateDiningBuyer(buyer, cpf, tableNumber),
+                note,
+                fulfillment: "dine_in",
+              }
+            : { name: buyer, note, address, fulfillment, payment },
           lines: cart,
         }),
       });
@@ -219,7 +258,7 @@ function Storefront({ shop }: { shop: Shop }) {
               </Txt>
             </Txt>
           </Pressable>
-          <Row>
+          <Row style={{ marginRight: 85 }}>
             <Pressable
               onPress={() =>
                 setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
@@ -287,6 +326,7 @@ function Storefront({ shop }: { shop: Shop }) {
         <StoreProducts
           products={visible}
           food={shop.segment === "food"}
+          cartEnabled={cartEnabled}
           formatPrice={fmt}
           onOpen={open}
         />
@@ -475,22 +515,26 @@ function Storefront({ shop }: { shop: Shop }) {
                       ))}
                     </View>
                   ))}
-                  <Field
-                    label={t.quantity}
-                    value={quantity}
-                    onChangeText={setQuantity}
-                    keyboardType="number-pad"
-                  />
-                  <Field
-                    label={t.note}
-                    value={itemNote}
-                    onChangeText={setItemNote}
-                    maxLength={500}
-                  />
-                  <Notice message={error} error />
-                  <Button disabled={!selected.available} onPress={add}>
-                    {t.add} →
-                  </Button>
+                  {cartEnabled && (
+                    <>
+                      <Field
+                        label={t.quantity}
+                        value={quantity}
+                        onChangeText={setQuantity}
+                        keyboardType="number-pad"
+                      />
+                      <Field
+                        label={t.note}
+                        value={itemNote}
+                        onChangeText={setItemNote}
+                        maxLength={500}
+                      />
+                      <Notice message={error} error />
+                      <Button disabled={!selected.available} onPress={add}>
+                        {t.add} →
+                      </Button>
+                    </>
+                  )}
                 </>
               )}
             </ScrollView>
@@ -633,52 +677,95 @@ function Storefront({ shop }: { shop: Shop }) {
                     }}
                     maxLength={120}
                   />
-                  <Row>
-                    {shop.pickup && (
-                      <Button
-                        secondary={fulfillment !== "pickup"}
-                        onPress={() => {
-                          setFulfillment("pickup");
+                  {food ? (
+                    <>
+                      <Field
+                        label="CPF (obrigatório)"
+                        value={cpf}
+                        onChangeText={(v) => {
+                          setCpf(formatCpf(v));
                           setWa("");
                           setRequestKey("");
                         }}
-                      >
-                        {t.pickup}
-                      </Button>
-                    )}
-                    {shop.delivery && (
-                      <Button
-                        secondary={fulfillment !== "delivery"}
-                        onPress={() => {
-                          setFulfillment("delivery");
+                        keyboardType="number-pad"
+                        maxLength={14}
+                        autoComplete="off"
+                      />
+                      <Field
+                        label={
+                          lang === "en"
+                            ? "Table number (required)"
+                            : lang === "es"
+                              ? "Número de mesa (obligatorio)"
+                              : "Número da mesa (obrigatório)"
+                        }
+                        value={tableNumber}
+                        onChangeText={(v) => {
+                          setTableNumber(v.replace(/\D/g, "").slice(0, 4));
                           setWa("");
                           setRequestKey("");
                         }}
-                      >
-                        {t.delivery} · {fmt(shop.deliveryFee)}
-                      </Button>
-                    )}
-                  </Row>
-                  {fulfillment === "delivery" && (
-                    <Field
-                      label={t.address}
-                      value={address}
-                      onChangeText={(v) => {
-                        setAddress(v);
-                        setWa("");
-                        setRequestKey("");
-                      }}
-                    />
+                        keyboardType="number-pad"
+                        maxLength={4}
+                      />
+                      <Txt muted size={12}>
+                        {lang === "en"
+                          ? "Your CPF identifies open orders at this table. It is not shown on the public menu."
+                          : lang === "es"
+                            ? "El CPF identifica los pedidos abiertos de esta mesa. No se muestra en el menú público."
+                            : "Seu CPF identifica os pedidos abertos desta mesa. Ele não aparece no cardápio público."}
+                      </Txt>
+                    </>
+                  ) : (
+                    <>
+                      <Row>
+                        {shop.pickup && (
+                          <Button
+                            secondary={fulfillment !== "pickup"}
+                            onPress={() => {
+                              setFulfillment("pickup");
+                              setWa("");
+                              setRequestKey("");
+                            }}
+                          >
+                            {t.pickup}
+                          </Button>
+                        )}
+                        {shop.delivery && (
+                          <Button
+                            secondary={fulfillment !== "delivery"}
+                            onPress={() => {
+                              setFulfillment("delivery");
+                              setWa("");
+                              setRequestKey("");
+                            }}
+                          >
+                            {t.delivery} · {fmt(shop.deliveryFee)}
+                          </Button>
+                        )}
+                      </Row>
+                      {fulfillment === "delivery" && (
+                        <Field
+                          label={t.address}
+                          value={address}
+                          onChangeText={(v) => {
+                            setAddress(v);
+                            setWa("");
+                            setRequestKey("");
+                          }}
+                        />
+                      )}
+                      <Field
+                        label={t.payment}
+                        value={payment}
+                        onChangeText={(v) => {
+                          setPayment(v);
+                          setWa("");
+                          setRequestKey("");
+                        }}
+                      />
+                    </>
                   )}
-                  <Field
-                    label={t.payment}
-                    value={payment}
-                    onChangeText={(v) => {
-                      setPayment(v);
-                      setWa("");
-                      setRequestKey("");
-                    }}
-                  />
                   <Field
                     label={t.note}
                     value={note}
@@ -696,7 +783,9 @@ function Storefront({ shop }: { shop: Shop }) {
                     <Txt size={20} bold>
                       {fmt(
                         (quote?.subtotal ?? 0) +
-                          (fulfillment === "delivery" ? shop.deliveryFee : 0),
+                          (!food && fulfillment === "delivery"
+                            ? shop.deliveryFee
+                            : 0),
                       )}
                       {quote?.hasInquiry ? " + ?" : ""}
                     </Txt>
@@ -724,29 +813,58 @@ function Storefront({ shop }: { shop: Shop }) {
         </Modal>
         <View style={{ height: 40 }} />
       </Page>
-      <View
-        testID="floating-cart"
-        style={{
-          position: "absolute",
-          bottom: compact ? 18 : 24,
-          right: compact ? 16 : 28,
-          zIndex: 10,
-        }}
-      >
-        <Button
+      {cartEnabled && (
+        <View
+          testID="floating-cart"
           style={{
-            borderRadius: 24,
-            paddingHorizontal: 18,
-            boxShadow: "0 4px 18px #00000024",
-          }}
-          onPress={() => {
-            setBasket(true);
-            setError("");
+            position: "absolute",
+            top: compact ? 12 : 22,
+            right: compact ? 16 : 28,
+            zIndex: 10,
           }}
         >
-          {t.cart} · {cart.reduce((s, l) => s + l.quantity, 0)}
-        </Button>
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t.cart} · ${cart.reduce((sum, line) => sum + line.quantity, 0)}`}
+            style={{
+              borderRadius: 24,
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              minHeight: 40,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 7,
+              backgroundColor: c.primary,
+              boxShadow: "0 4px 18px #00000024",
+            }}
+            onPress={() => {
+              setBasket(true);
+              setError("");
+            }}
+          >
+            <Svg
+              width={20}
+              height={20}
+              viewBox="0 0 24 24"
+              accessibilityElementsHidden
+            >
+              <Path
+                d="M3 3h2l2.3 12h11.4l2-9H6"
+                fill="none"
+                stroke={readableOn(c.primary)}
+                strokeWidth={1.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Circle cx={9} cy={20} r={1.4} fill={readableOn(c.primary)} />
+              <Circle cx={18} cy={20} r={1.4} fill={readableOn(c.primary)} />
+            </Svg>
+            <Txt size={13} bold style={{ color: readableOn(c.primary) }}>
+              {cart.reduce((sum, line) => sum + line.quantity, 0)}
+            </Txt>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }

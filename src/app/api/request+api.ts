@@ -1,4 +1,5 @@
 import { serverDb, body, failure, sameOrigin } from "../../server/db";
+import { maskCpf } from "../../domain/dining";
 import {
   whatsappLink,
   orderMessage,
@@ -61,13 +62,15 @@ export async function POST(request: Request) {
       order.buyer_name,
       order.delivery_fee_cents,
       [
-        order.fulfillment === "delivery"
-          ? `${order.stores.locale === "en" ? "Delivery" : order.stores.locale === "es" ? "Entrega" : "Entrega"}: ${order.address}`
-          : order.stores.locale === "en"
-            ? "Collection at the business"
-            : order.stores.locale === "es"
-              ? "Recogida en el local"
-              : "Retirada no local",
+        order.fulfillment === "dine_in"
+          ? `Mesa / Table: ${order.table_number} · CPF: ${maskCpf(order.buyer_cpf || "")}`
+          : order.fulfillment === "delivery"
+            ? `${order.stores.locale === "en" ? "Delivery" : order.stores.locale === "es" ? "Entrega" : "Entrega"}: ${order.address}`
+            : order.stores.locale === "en"
+              ? "Collection at the business"
+              : order.stores.locale === "es"
+                ? "Recogida en el local"
+                : "Retirada no local",
         order.payment_preference,
         order.buyer_note,
       ]

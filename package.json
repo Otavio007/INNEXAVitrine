@@ -17,7 +17,8 @@
     "test:supabase": "node --use-system-ca scripts/verify-supabase.mjs",
     "check:env": "node --use-system-ca scripts/check-environment.mjs",
     "check:secrets": "node scripts/check-client-secrets.mjs",
-    "format": "prettier --write src tests scripts api"
+    "format": "prettier --write src tests scripts api",
+    "test:management": "node scripts/verify-management.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

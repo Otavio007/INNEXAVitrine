@@ -17,6 +17,7 @@ import {
 } from "../ui/theme";
 import { useLocale } from "../lib/i18n";
 import { money } from "../domain/commerce";
+import { maskCpf } from "../domain/dining";
 import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
 import { Reports } from "../ui/Reports";
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const [shop, setShop] = useState("");
   const [products, setProducts] = useState<RecordData[]>([]);
   const [orders, setOrders] = useState<RecordData[]>([]);
+  const [diningBills, setDiningBills] = useState<RecordData[]>([]);
   const [plans, setPlans] = useState<RecordData[]>([]);
   const [members, setMembers] = useState<RecordData[]>([]);
   const [currentUser, setCurrentUser] = useState("");
@@ -88,10 +90,14 @@ export default function Dashboard() {
   const [fee, setFee] = useState("0");
   const [stockVisible, setStockVisible] = useState(false);
   const [newStore, setNewStore] = useState(false);
+  const [storeEditorOpen, setStoreEditorOpen] = useState(false);
+  const [memberConfirm, setMemberConfirm] = useState<RecordData | null>(null);
+  const [storeConfirm, setStoreConfirm] = useState<RecordData | null>(null);
   const [currency, setCurrency] = useState("BRL");
   const [storeLocale, setStoreLocale] = useState("pt-BR");
   const [instagram, setInstagram] = useState("");
   const [pickup, setPickup] = useState(true);
+  const [cartEnabled, setCartEnabled] = useState(true);
   const [showPrices, setShowPrices] = useState(true);
   const [hours, setHours] = useState<Record<string, string>>({});
   const [whatsappMessage, setWhatsappMessage] = useState("");
@@ -189,7 +195,35 @@ export default function Dashboard() {
       for (const result of data) if (result.error) throw result.error;
       setProducts(data[0].data ?? []);
       setOrders(data[1].data ?? []);
-      setMembers(data[2].data ?? []);
+      if (
+        stores.data?.find((s) => s.id === storeId)?.segment === "food" &&
+        data[2].data?.some(
+          (m) =>
+            m.user_id === session.session.user.id &&
+            (m.role === "owner" || m.permissions?.includes("orders")),
+        )
+      ) {
+        const summary = await client.rpc("dining_bills", { shop: storeId });
+        if (summary.error) throw summary.error;
+        setDiningBills(summary.data ?? []);
+      } else {
+        setDiningBills([]);
+      }
+      if (organization.owner_id === session.session.user.id) {
+        const response = await fetch(
+          "/api/team?organizationId=" + encodeURIComponent(organization.id),
+          {
+            headers: {
+              Authorization: "Bearer " + session.session.access_token,
+            },
+          },
+        );
+        const value = await response.json();
+        if (!response.ok) throw new Error(value.error);
+        setMembers(value.members);
+      } else {
+        setMembers(data[2].data ?? []);
+      }
       setSubscription(data[3].data);
       setUsage(
         [...(data[4].data ?? []), ...(data[5].data ?? [])].reduce(
@@ -220,6 +254,7 @@ export default function Dashboard() {
     setStoreLocale(selected.locale);
     setInstagram(selected.instagram ?? "");
     setPickup(selected.store_settings?.pickup ?? true);
+    setCartEnabled(selected.store_settings?.cart_enabled ?? true);
     setShowPrices(selected.store_settings?.show_prices ?? true);
     setHours(selected.store_settings?.hours ?? {});
     setWhatsappMessage(selected.store_settings?.whatsapp_message ?? "");
@@ -241,8 +276,8 @@ export default function Dashboard() {
     setNotice("");
     try {
       await fn();
-      setNotice(success);
       await load();
+      setNotice(success);
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -289,7 +324,7 @@ export default function Dashboard() {
     }, "Sua loja foi criada. Cadastre os produtos e publique quando estiver pronta.");
   }
   async function saveStore() {
-    if (!pickup && !delivery) {
+    if (segment !== "food" && !pickup && !delivery) {
       setError("Ative entrega ou retirada.");
       return;
     }
@@ -323,6 +358,7 @@ export default function Dashboard() {
           instagram,
           settings: {
             show_prices: showPrices,
+            cart_enabled: cartEnabled,
             show_stock: stockVisible,
             delivery,
             pickup,
@@ -333,7 +369,10 @@ export default function Dashboard() {
         },
       }),
     );
-    if (success) setNewStore(false);
+    if (success) {
+      setNewStore(false);
+      setStoreEditorOpen(false);
+    }
   }
   async function billing(action: string, plan?: string) {
     await act(async () => {
@@ -369,7 +408,7 @@ export default function Dashboard() {
     <>
       <Field label="Nome da loja" value={name} onChangeText={setName} />
       <Field
-        label="Endereço da vitrine (ex.: minha-loja)"
+        label="URL da vitrine (nome que vai aparecer no link)"
         value={slug}
         onChangeText={(v) =>
           setSlug(v.toLowerCase().replace(/[^a-z0-9-]/g, ""))
@@ -474,6 +513,8 @@ export default function Dashboard() {
                 key={id}
                 onPress={() => {
                   setTab(id);
+                  setStoreEditorOpen(false);
+                  setNewStore(false);
                   setError("");
                   setNotice("");
                 }}
@@ -527,17 +568,19 @@ export default function Dashboard() {
             </Button>
           )}
         </Row>
-        <Row>
-          {shops.map((s) => (
-            <Button
-              key={s.id}
-              secondary={s.id !== shop}
-              onPress={() => load(s.id)}
-            >
-              {s.name}
-            </Button>
-          ))}
-        </Row>
+        {tab !== "stores" && (
+          <Row>
+            {shops.map((s) => (
+              <Button
+                key={s.id}
+                secondary={s.id !== shop}
+                onPress={() => load(s.id)}
+              >
+                {s.name}
+              </Button>
+            ))}
+          </Row>
+        )}
         <Notice message={error} error />
         <Notice message={notice} />
         {tab === "overview" && (
@@ -697,12 +740,46 @@ export default function Dashboard() {
         )}
         {tab === "orders" && (
           <>
+            {selected?.segment === "food" && (
+              <>
+                <Txt bold size={19}>
+                  Comandas abertas
+                </Txt>
+                <Txt muted size={12}>
+                  Total dos pedidos abertos do mesmo CPF e mesa. Pedidos
+                  concluídos e cancelados não entram nesta soma; cada pedido
+                  mantém seu histórico e confirmação individual.
+                </Txt>
+                {diningBills.map((bill) => (
+                  <Card key={bill.key}>
+                    <Row style={{ justifyContent: "space-between" }}>
+                      <Txt bold>
+                        Mesa {bill.table_number} · {bill.customer_name}
+                      </Txt>
+                      <Txt bold>
+                        {money(Number(bill.total_cents), selected?.currency)}
+                        {bill.has_inquiry ? " + sob consulta" : ""}
+                      </Txt>
+                    </Row>
+                    <Txt muted size={12}>
+                      {bill.masked_cpf} · {bill.order_count} pedido(s)
+                    </Txt>
+                    <Txt muted size={12}>
+                      {bill.references.join(" · ")}
+                    </Txt>
+                  </Card>
+                ))}
+                {!diningBills.length && (
+                  <Txt muted>Nenhuma comanda aberta.</Txt>
+                )}
+              </>
+            )}
             <Txt muted>
               Últimas 100 solicitações desta loja. Clique para ver detalhes e
               atualizar.
             </Txt>
             <Field
-              label="Buscar por referência ou cliente"
+              label="Buscar por referência, cliente ou mesa"
               value={orderSearch}
               onChangeText={setOrderSearch}
             />
@@ -727,7 +804,7 @@ export default function Dashboard() {
               .filter(
                 (o) =>
                   (!orderFilter || o.status === orderFilter) &&
-                  `${o.reference} ${o.buyer_name}`
+                  `${o.reference} ${o.buyer_name} ${o.table_number ? "Mesa " + o.table_number : ""}`
                     .toLocaleLowerCase()
                     .includes(orderSearch.trim().toLocaleLowerCase()),
               )
@@ -744,7 +821,10 @@ export default function Dashboard() {
                       <View>
                         <Txt bold>{o.reference}</Txt>
                         <Txt muted>
-                          {o.buyer_name} ·{" "}
+                          {o.buyer_name}
+                          {o.table_number
+                            ? " · Mesa " + o.table_number
+                            : ""} ·{" "}
                           {new Date(o.created_at).toLocaleDateString()}
                         </Txt>
                       </View>
@@ -773,7 +853,22 @@ export default function Dashboard() {
               <Button
                 secondary
                 onPress={() => {
+                  setStoreEditorOpen(true);
                   setNewStore(true);
+                  setDescription("");
+                  setInstagram("");
+                  setSegment("retail");
+                  setCurrency("BRL");
+                  setStoreLocale("pt-BR");
+                  setHours({});
+                  setDelivery(false);
+                  setPickup(true);
+                  setCartEnabled(true);
+                  setShowPrices(true);
+                  setStockVisible(false);
+                  setFee("0");
+                  setWhatsappMessage("");
+                  setColor("#1765f3");
                   setName("");
                   setSlug("");
                   setPhone("");
@@ -784,245 +879,433 @@ export default function Dashboard() {
                 {t.newStore} ＋
               </Button>
             </Row>
-            <Card>
-              <Txt size={23} bold>
-                {newStore ? t.newStore : "Configurar loja"}
-              </Txt>
-              {storeForm}
-              {!newStore && (
-                <>
-                  <Field
-                    label="Descrição"
-                    value={description}
-                    onChangeText={setDescription}
-                    multiline
-                  />
-
-                  <Field
-                    label="Instagram (URL)"
-                    value={instagram}
-                    onChangeText={setInstagram}
-                    autoCapitalize="none"
-                  />
-                  <Txt bold>Moeda da vitrine</Txt>
+            {!storeEditorOpen &&
+              shops.map((store) => (
+                <Card key={store.id}>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Txt bold size={17}>
+                        {store.name}
+                      </Txt>
+                      <Txt muted size={12}>
+                        /{store.slug} ·{" "}
+                        {store.segment === "food" ? "Cardápio" : "Catálogo"}
+                      </Txt>
+                    </View>
+                    <Badge>
+                      {store.blocked
+                        ? "Bloqueada"
+                        : store.published
+                          ? "Ativa"
+                          : "Desativada / oculta"}
+                    </Badge>
+                  </Row>
                   <Row>
-                    {["BRL", "EUR", "USD", "GBP"].map((id) => (
+                    <Button
+                      secondary
+                      onPress={() => {
+                        setNewStore(false);
+                        setStoreEditorOpen(true);
+                        load(store.id);
+                      }}
+                    >
+                      Editar loja
+                    </Button>
+                    {store.published && !store.blocked && (
                       <Button
-                        key={id}
-                        secondary={currency !== id}
-                        onPress={() => setCurrency(id)}
+                        secondary
+                        onPress={() => router.push("/s/" + store.slug)}
                       >
-                        {id}
+                        Ver vitrine ↗
                       </Button>
-                    ))}
-                  </Row>
-                  <Txt bold>Idioma da vitrine</Txt>
-                  <Row>
-                    {[
-                      ["pt-BR", "Português"],
-                      ["en", "English"],
-                      ["es", "Español"],
-                    ].map(([id, label]) => (
-                      <Button
-                        key={id}
-                        secondary={storeLocale !== id}
-                        onPress={() => setStoreLocale(id)}
-                      >
-                        {label}
-                      </Button>
-                    ))}
-                  </Row>
-                  <OpeningHoursFields value={hours} onChange={setHours} />
-                  <Field
-                    label="Introdução da mensagem de WhatsApp (opcional)"
-                    value={whatsappMessage}
-                    onChangeText={setWhatsappMessage}
-                    maxLength={500}
-                    multiline
-                  />
-                  <Row>
+                    )}
                     <Button
-                      secondary={!pickup}
-                      onPress={() => setPickup(!pickup)}
+                      secondary
+                      disabled={busy || store.blocked}
+                      onPress={() => setStoreConfirm(store)}
                     >
-                      {pickup
-                        ? "✓ Retirada habilitada"
-                        : "Retirada desabilitada"}
-                    </Button>
-                    <Button
-                      secondary={!showPrices}
-                      onPress={() => setShowPrices(!showPrices)}
-                    >
-                      {showPrices ? "✓ Mostrar preços" : "Preços sob consulta"}
+                      {store.published ? "Desativar loja" : "Ativar loja"}
                     </Button>
                   </Row>
-                  {!newStore && selected && (
-                    <StoreAppearance
-                      key={selected.id}
-                      store={selected}
-                      onSaved={() => load(shop)}
-                    />
+                  {storeConfirm?.id === store.id && (
+                    <>
+                      <Txt muted>
+                        {store.published
+                          ? "A vitrine ficará indisponível ao público. Produtos, pedidos e configurações serão preservados."
+                          : "A vitrine voltará a ficar disponível ao público, respeitando os limites do plano."}
+                      </Txt>
+                      <Row>
+                        <Button
+                          disabled={busy}
+                          onPress={() =>
+                            act(
+                              async () => {
+                                const { data } = await db().auth.getSession();
+                                const response = await fetch("/api/stores", {
+                                  method: "PATCH",
+                                  headers: {
+                                    "Content-Type": "application/json",
+                                    Authorization:
+                                      "Bearer " + data.session?.access_token,
+                                  },
+                                  body: JSON.stringify({
+                                    storeId: store.id,
+                                    published: !store.published,
+                                  }),
+                                });
+                                const result = await response.json();
+                                if (!response.ok) throw new Error(result.error);
+                                setStoreConfirm(null);
+                              },
+                              store.published
+                                ? "Loja desativada. Dados preservados."
+                                : "Loja ativada.",
+                            )
+                          }
+                        >
+                          Confirmar{" "}
+                          {store.published ? "desativação" : "ativação"}
+                        </Button>
+                        <Button
+                          secondary
+                          disabled={busy}
+                          onPress={() => setStoreConfirm(null)}
+                        >
+                          Cancelar
+                        </Button>
+                      </Row>
+                    </>
                   )}
-                  <Row>
-                    <Button
-                      secondary={!published}
-                      onPress={() => setPublished(!published)}
-                    >
-                      {published ? "✓ Loja publicada" : "Loja oculta"}
-                    </Button>
-                    <Button
-                      secondary={!delivery}
-                      onPress={() => setDelivery(!delivery)}
-                    >
-                      {delivery ? "✓ Entrega habilitada" : "Somente retirada"}
-                    </Button>
-                    <Button
-                      secondary={!stockVisible}
-                      onPress={() => setStockVisible(!stockVisible)}
-                    >
-                      {stockVisible
-                        ? "✓ Mostrar saldo permitido"
-                        : "Ocultar saldo"}
-                    </Button>
-                  </Row>
-                  {delivery && (
-                    <Field
-                      label={`Taxa de entrega (${currency})`}
-                      value={fee}
-                      onChangeText={setFee}
-                      keyboardType="decimal-pad"
-                    />
-                  )}
-                </>
-              )}
-              <Button disabled={busy} onPress={saveStore}>
-                {t.save}
-              </Button>
-            </Card>
-            {selected && (
+                </Card>
+              ))}
+            {!storeEditorOpen && !shops.length && (
               <Card>
-                <Txt bold>Compartilhe sua vitrine</Txt>
-                <QRCode
-                  value={`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}
-                  size={160}
-                />
-                <Txt
-                  selectable
-                >{`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}</Txt>
-                <Txt muted size={12}>
-                  Confira o endereço final de produção antes de imprimir o QR
-                  code.
-                </Txt>
+                <Txt muted>Nenhuma loja cadastrada.</Txt>
               </Card>
+            )}
+            {storeEditorOpen && (
+              <>
+                <Button
+                  secondary
+                  onPress={() => {
+                    setStoreEditorOpen(false);
+                    setNewStore(false);
+                    load(shop);
+                  }}
+                >
+                  ← Voltar para lojas
+                </Button>
+                <Card>
+                  <Txt size={23} bold>
+                    {newStore ? t.newStore : "Configurar loja"}
+                  </Txt>
+                  {storeForm}
+                  {!newStore && (
+                    <>
+                      <Field
+                        label="Descrição"
+                        value={description}
+                        onChangeText={setDescription}
+                        multiline
+                      />
+
+                      <Field
+                        label="Instagram (URL)"
+                        value={instagram}
+                        onChangeText={setInstagram}
+                        autoCapitalize="none"
+                      />
+                      <Txt bold>Moeda da vitrine</Txt>
+                      <Row>
+                        {["BRL", "EUR", "USD", "GBP"].map((id) => (
+                          <Button
+                            key={id}
+                            secondary={currency !== id}
+                            onPress={() => setCurrency(id)}
+                          >
+                            {id}
+                          </Button>
+                        ))}
+                      </Row>
+                      <Txt bold>Idioma da vitrine</Txt>
+                      <Row>
+                        {[
+                          ["pt-BR", "Português"],
+                          ["en", "English"],
+                          ["es", "Español"],
+                        ].map(([id, label]) => (
+                          <Button
+                            key={id}
+                            secondary={storeLocale !== id}
+                            onPress={() => setStoreLocale(id)}
+                          >
+                            {label}
+                          </Button>
+                        ))}
+                      </Row>
+                      <OpeningHoursFields value={hours} onChange={setHours} />
+                      <Field
+                        label="Introdução da mensagem de WhatsApp (opcional)"
+                        value={whatsappMessage}
+                        onChangeText={setWhatsappMessage}
+                        maxLength={500}
+                        multiline
+                      />
+                      <Row>
+                        <Button
+                          secondary={!pickup}
+                          onPress={() => setPickup(!pickup)}
+                        >
+                          {pickup
+                            ? "✓ Retirada habilitada"
+                            : "Retirada desabilitada"}
+                        </Button>
+                        <Button
+                          secondary={!showPrices}
+                          onPress={() => setShowPrices(!showPrices)}
+                        >
+                          {showPrices
+                            ? "✓ Mostrar preços"
+                            : "Preços sob consulta"}
+                        </Button>
+                      </Row>
+                      <Txt bold>Pedidos pela vitrine</Txt>
+                      <Row>
+                        <Button
+                          secondary={!cartEnabled}
+                          onPress={() => setCartEnabled(true)}
+                        >
+                          Com carrinho
+                        </Button>
+                        <Button
+                          secondary={cartEnabled}
+                          onPress={() => setCartEnabled(false)}
+                        >
+                          Sem carrinho
+                        </Button>
+                      </Row>
+                      <Txt muted size={12}>
+                        {cartEnabled
+                          ? segment === "food"
+                            ? "Pedidos na mesa: nome, CPF e número da mesa obrigatórios; observação opcional. Sem retirada ou entrega."
+                            : "O cliente pode adicionar produtos e enviar uma solicitação."
+                          : "Somente consulta: produtos e informações visíveis, sem adicionar ao carrinho ou enviar pedidos."}
+                      </Txt>
+                      {!newStore && selected && (
+                        <StoreAppearance
+                          key={selected.id}
+                          store={selected}
+                          onSaved={() => load(shop)}
+                        />
+                      )}
+                      <Row>
+                        <Button
+                          secondary={!published}
+                          onPress={() => setPublished(!published)}
+                        >
+                          {published ? "✓ Loja publicada" : "Loja oculta"}
+                        </Button>
+                        <Button
+                          secondary={!delivery}
+                          onPress={() => setDelivery(!delivery)}
+                        >
+                          {delivery
+                            ? "✓ Entrega habilitada"
+                            : "Somente retirada"}
+                        </Button>
+                        <Button
+                          secondary={!stockVisible}
+                          onPress={() => setStockVisible(!stockVisible)}
+                        >
+                          {stockVisible
+                            ? "✓ Mostrar saldo permitido"
+                            : "Ocultar saldo"}
+                        </Button>
+                      </Row>
+                      {segment !== "food" && delivery && (
+                        <Field
+                          label={`Taxa de entrega (${currency})`}
+                          value={fee}
+                          onChangeText={setFee}
+                          keyboardType="decimal-pad"
+                        />
+                      )}
+                    </>
+                  )}
+                  <Button disabled={busy} onPress={saveStore}>
+                    {t.save}
+                  </Button>
+                </Card>
+                {!newStore && selected && (
+                  <Card>
+                    <Txt bold>Compartilhe sua vitrine</Txt>
+                    <QRCode
+                      value={`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}
+                      size={160}
+                    />
+                    <Txt
+                      selectable
+                    >{`${process.env.EXPO_PUBLIC_APP_URL || "http://localhost:8088"}/s/${selected.slug}`}</Txt>
+                    <Txt muted size={12}>
+                      Confira o endereço final de produção antes de imprimir o
+                      QR code.
+                    </Txt>
+                  </Card>
+                )}
+              </>
             )}
           </>
         )}
         {tab === "team" && (
           <>
-            <Card>
-              <Txt size={23} bold>
-                Acesso individual da equipe
-              </Txt>
-              <Txt muted>
-                Convide pelo email. Escolha as lojas e as funções. A permissão
-                de catálogo altera informações compartilhadas entre lojas.
-              </Txt>
-              <Field
-                label="Email do funcionário"
-                value={staffEmail}
-                onChangeText={setStaffEmail}
-                autoCapitalize="none"
-              />
-              <Row>
-                {[
-                  ["catalogue", "Cadastro compartilhado"],
-                  ["products", "Preço e publicação"],
-                  ["orders", "Pedidos"],
-                  ["stock", "Estoque"],
-                  ["settings", "Configurações"],
-                  ["reports", "Relatórios"],
-                ].map(([id, label]) => (
-                  <Button
-                    key={id}
-                    secondary={!permissions.includes(id)}
-                    onPress={() =>
-                      setPermissions((p) =>
-                        p.includes(id) ? p.filter((v) => v !== id) : [...p, id],
-                      )
-                    }
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </Row>
-              <Row>
-                {shops.map((s) => (
-                  <Button
-                    key={s.id}
-                    secondary={!staffShops.includes(s.id)}
-                    onPress={() =>
-                      setStaffShops((p) =>
-                        p.includes(s.id)
-                          ? p.filter((v) => v !== s.id)
-                          : [...p, s.id],
-                      )
-                    }
-                  >
-                    {s.name}
-                  </Button>
-                ))}
-              </Row>
-              <Button
-                disabled={busy || !staffEmail}
-                onPress={() =>
-                  act(async () => {
-                    const { data } = await db().auth.getSession();
-                    const response = await fetch("/api/team", {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${data.session?.access_token}`,
-                      },
-                      body: JSON.stringify({
-                        organizationId: org.id,
-                        email: staffEmail,
-                        permissions,
-                        stores: staffShops,
-                      }),
-                    });
-                    const json = await response.json();
-                    if (!response.ok) throw new Error(json.error);
-                  }, "Convite enviado. Acesso concedido conforme as funções selecionadas.")
-                }
-              >
-                Convidar funcionário
-              </Button>
-            </Card>
+            {org.owner_id === currentUser && (
+              <Card>
+                <Txt size={23} bold>
+                  Acesso individual da equipe
+                </Txt>
+                <Txt muted>
+                  Convide pelo email. Escolha as lojas e as funções. A permissão
+                  de catálogo altera informações compartilhadas entre lojas.
+                </Txt>
+                <Field
+                  label="Email do funcionário"
+                  value={staffEmail}
+                  onChangeText={setStaffEmail}
+                  autoCapitalize="none"
+                />
+                <Row>
+                  {[
+                    ["catalogue", "Cadastro compartilhado"],
+                    ["products", "Preço e publicação"],
+                    ["orders", "Pedidos"],
+                    ["stock", "Estoque"],
+                    ["settings", "Configurações"],
+                    ["reports", "Relatórios"],
+                  ].map(([id, label]) => (
+                    <Button
+                      key={id}
+                      secondary={!permissions.includes(id)}
+                      onPress={() =>
+                        setPermissions((p) =>
+                          p.includes(id)
+                            ? p.filter((v) => v !== id)
+                            : [...p, id],
+                        )
+                      }
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </Row>
+                <Row>
+                  {shops.map((s) => (
+                    <Button
+                      key={s.id}
+                      secondary={!staffShops.includes(s.id)}
+                      onPress={() =>
+                        setStaffShops((p) =>
+                          p.includes(s.id)
+                            ? p.filter((v) => v !== s.id)
+                            : [...p, s.id],
+                        )
+                      }
+                    >
+                      {s.name}
+                    </Button>
+                  ))}
+                </Row>
+                <Button
+                  disabled={busy || !staffEmail}
+                  onPress={() =>
+                    act(async () => {
+                      const { data } = await db().auth.getSession();
+                      const response = await fetch("/api/team", {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${data.session?.access_token}`,
+                        },
+                        body: JSON.stringify({
+                          organizationId: org.id,
+                          email: staffEmail,
+                          permissions,
+                          stores: staffShops,
+                        }),
+                      });
+                      const json = await response.json();
+                      if (!response.ok) throw new Error(json.error);
+                    }, "Convite enviado. Acesso concedido conforme as funções selecionadas.")
+                  }
+                >
+                  Convidar funcionário
+                </Button>
+              </Card>
+            )}
             {members.map((m) => (
               <Card key={m.id}>
-                <Txt selectable>{m.user_id}</Txt>
+                <Txt selectable bold>
+                  {m.email ||
+                    (m.user_id === currentUser
+                      ? "Seu acesso"
+                      : "Email não disponível")}
+                </Txt>
+                <Badge>{m.active === false ? "Inativo" : "Ativo"}</Badge>
                 <Txt muted>
                   {m.role === "owner"
                     ? "Proprietário"
                     : m.permissions.join(", ")}
                 </Txt>
-                {m.role !== "owner" && (
-                  <Button
-                    secondary
-                    onPress={() =>
-                      act(() =>
-                        rpc("set_member", {
-                          org: org.id,
-                          member_user: m.user_id,
-                          allowed: [],
-                          shops: [],
-                          remove_member: true,
-                        }),
-                      )
-                    }
-                  >
-                    Revogar acesso
-                  </Button>
+                {m.role !== "owner" && org.owner_id === currentUser && (
+                  <>
+                    <Button
+                      secondary
+                      disabled={busy}
+                      onPress={() => setMemberConfirm(m)}
+                    >
+                      {m.active === false
+                        ? "Reativar acesso"
+                        : "Inativar acesso"}
+                    </Button>
+                    {memberConfirm?.id === m.id && (
+                      <>
+                        <Txt muted>
+                          {m.active === false
+                            ? "Restaurar o acesso com as lojas e permissões anteriores?"
+                            : "Bloquear o acesso desta pessoa à empresa? A conta e o histórico serão preservados."}
+                        </Txt>
+                        <Row>
+                          <Button
+                            disabled={busy}
+                            onPress={() =>
+                              act(
+                                async () => {
+                                  await rpc("set_member_active", {
+                                    org: org.id,
+                                    member_user: m.user_id,
+                                    enabled: m.active === false,
+                                  });
+                                  setMemberConfirm(null);
+                                },
+                                m.active === false
+                                  ? "Acesso reativado."
+                                  : "Acesso inativado.",
+                              )
+                            }
+                          >
+                            Confirmar{" "}
+                            {m.active === false ? "reativação" : "inativação"}
+                          </Button>
+                          <Button
+                            secondary
+                            disabled={busy}
+                            onPress={() => setMemberConfirm(null)}
+                          >
+                            Cancelar
+                          </Button>
+                        </Row>
+                      </>
+                    )}
+                  </>
                 )}
               </Card>
             ))}
@@ -1274,6 +1557,11 @@ export default function Dashboard() {
                 </Row>
                 <Badge>{states[order.status]}</Badge>
                 <Txt>{order.buyer_name}</Txt>
+                {order.fulfillment === "dine_in" && (
+                  <Txt muted>
+                    Mesa {order.table_number} · {maskCpf(order.buyer_cpf || "")}
+                  </Txt>
+                )}
                 <Txt muted>
                   {order.address} {order.buyer_note}
                 </Txt>

@@ -1,4 +1,41 @@
 import { authenticated, body, failure, sameOrigin } from "../../server/db";
+export async function GET(request: Request) {
+  try {
+    const { db, user } = await authenticated(request);
+    const orgId = new URL(request.url).searchParams.get("organizationId");
+    const org = await db
+      .from("organizations")
+      .select("id")
+      .eq("id", orgId)
+      .eq("owner_id", user.id)
+      .is("deactivated_at", null)
+      .single();
+    if (org.error || !org.data)
+      throw new Error(
+        "Somente o proprietário pode consultar os emails da equipe.",
+      );
+    const result = await db
+      .from("organization_members")
+      .select("*")
+      .eq("organization_id", org.data.id)
+      .order("created_at");
+    if (result.error) throw result.error;
+    const members = await Promise.all(
+      result.data.map(async (member) => {
+        const account = await db.auth.admin.getUserById(member.user_id);
+        if (account.error)
+          throw new Error("Não foi possível consultar os emails da equipe.");
+        return { ...member, email: account.data.user?.email ?? null };
+      }),
+    );
+    return Response.json(
+      { members },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (e) {
+    return failure(e);
+  }
+}
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
@@ -9,6 +46,7 @@ export async function POST(request: Request) {
       .select("*")
       .eq("id", data.organizationId)
       .eq("owner_id", user.id)
+      .is("deactivated_at", null)
       .single();
     if (!org) throw new Error("Somente o proprietário pode convidar.");
     const { data: plan } = await db
@@ -19,7 +57,8 @@ export async function POST(request: Request) {
     const { count } = await db
       .from("organization_members")
       .select("*", { count: "exact", head: true })
-      .eq("organization_id", org.id);
+      .eq("organization_id", org.id)
+      .eq("active", true);
     if ((count ?? 0) >= plan!.users_limit)
       throw new Error("Limite de usuários atingido.");
     if (

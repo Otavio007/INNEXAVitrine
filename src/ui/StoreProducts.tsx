@@ -8,11 +8,13 @@ import { readableOn } from "../domain/appearance";
 export function StoreProducts({
   products,
   food,
+  cartEnabled = true,
   formatPrice,
   onOpen,
 }: {
   products: Product[];
   food: boolean;
+  cartEnabled?: boolean;
   formatPrice: (value: number) => string;
   onOpen: (product: Product) => void;
 }) {
@@ -31,7 +33,7 @@ export function StoreProducts({
       }}
     >
       <Txt size={18} style={{ color: readableOn(c.primary) }}>
-        ＋
+        {cartEnabled ? "＋" : "›"}
       </Txt>
     </View>
   );
