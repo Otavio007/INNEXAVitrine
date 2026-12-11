@@ -217,7 +217,7 @@ export default function Landing() {
           {t.demo}
         </Txt>
         <Row style={{ alignItems: "stretch" }}>
-          {Object.values(demoShops).map((s) => (
+          {[demoShops["casa-do-cafe"], demoShops["atelier-urbano"]].map((s) => (
             <Pressable
               key={s.id}
               accessibilityRole="link"

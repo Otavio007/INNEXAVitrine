@@ -16,11 +16,7 @@ export function Header({ showSignup = true }: { showSignup?: boolean }) {
           innexa
           <Txt size={small ? 19 : 21} style={{ color: "#1765f3" }}>
             {" "}
-            vitrіne
-          </Txt>
-          <Txt size={11} muted>
-            {" "}
-            BETA
+            vitrine
           </Txt>
         </Txt>
       </Pressable>

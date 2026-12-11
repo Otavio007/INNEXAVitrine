@@ -34,6 +34,7 @@ import {
   type StoreAddress,
 } from "../domain/address";
 import { Profile } from "../ui/Profile";
+import { OrganizationSettings } from "../ui/OrganizationSettings";
 import { PlanAdministration } from "../ui/PlanAdministration";
 type RecordData = Record<string, any>;
 const states: Record<string, string> = {
@@ -1386,6 +1387,14 @@ export default function Dashboard() {
               </Button>
             )}
           </>
+        )}
+        {tab === "account" && org.owner_id === currentUser && (
+          <OrganizationSettings
+            organization={{ id: org.id, name: org.name }}
+            onSaved={(name) =>
+              setOrg((current) => (current ? { ...current, name } : current))
+            }
+          />
         )}
         {tab === "account" && <Profile />}
         {tab === "account" && (

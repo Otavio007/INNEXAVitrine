@@ -84,3 +84,23 @@ Lojista escolhe Com carrinho ou Sem carrinho; consulta sem carrinho também reje
 Banco existente: aplicar 202612100017_team_access.sql e depois 202612100018_dining_cart.sql antes de usar esta versão. Migrações ainda pendentes no Supabase remoto; schema.sql é apenas para instalação nova.
 
 Validação final desta atualização: 29 testes locais passaram; compilação e tipos sem erros; fluxos públicos testados em 390 e 1440 px, incluindo carrinho fixo no canto superior durante a rolagem, nome/CPF/mesa e consulta sem carrinho. Telas de lojas e equipe verificadas com dados simulados. Nenhuma migração desta atualização foi aplicada no Supabase remoto.
+
+
+## Ideia futura: API de integração por cliente
+
+Registrada em 10/12/2026 a pedido do proprietário. Ideia reservada para o futuro; não iniciar implementação agora. Esta anotação não aprova novos custos nem configura serviços externos.
+
+Objetivo: permitir que os sistemas dos clientes recebam pedidos da INNEXA Vitrine, sincronizem produtos e vinculem estoque. Proposta inicial: uma API versionada da plataforma, com credenciais próprias por integração, empresa e lojas autorizadas, sem compartilhar chaves administrativas do Supabase.
+
+Escopo considerado:
+
+- Pedidos: consulta e notificações automáticas por webhook; retorno de status pelo sistema externo, preservando histórico e regras de confirmação e estoque.
+- Produtos: cadastro/atualização e vínculo por identificador externo ou SKU, incluindo variações; cadastro compartilhado da assinatura, preço e saldo por loja.
+- Estoque: definir uma fonte principal por integração. Recomendação ainda sujeita à decisão: sistema de gestão do cliente controla saldo, aceita pedidos, faz a baixa e devolve o saldo atualizado. Não fazer baixa duplicada na Vitrine. Definir devoluções em cancelamentos e tratamento da indisponibilidade antes de confirmar o pedido.
+- Confiabilidade: identificadores para impedir duplicação em reenvios, assinatura/verificação de webhooks, fila persistente, confirmação de recebimento, novas tentativas, reconciliação e histórico de falhas. Pedido salvo antes de enviar aviso externo.
+- Painel Integrações: criar, revogar e substituir chaves; selecionar permissões e lojas; cadastrar destino dos webhooks; mapear produtos; acompanhar sincronização e reprocessar falhas.
+- Segurança: isolamento entre clientes em todas as operações, credenciais guardadas com segurança, limites de uso e envio apenas dos dados necessários; CPF e demais dados pessoais não devem integrar notificações por padrão.
+
+Ordem sugerida para avaliação futura: envio de pedidos, atualização de status e recebimento de estoque; depois sincronização completa de produtos. Cada ERP/PDV pode exigir conector e análise de compatibilidade próprios.
+
+Decisões pendentes ao retomar: primeiro sistema a integrar (ERP/PDV externo ou outro sistema da Innexa), fonte oficial de produtos/preços/estoque, momento da baixa, permissões, limites e oferta comercial. Nenhum prazo ou preço definido.

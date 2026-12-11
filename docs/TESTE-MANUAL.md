@@ -69,3 +69,10 @@ Esta versão é destinada à validação. A lista atual de pendências está em 
 5. Trocar para Sem carrinho: consultar detalhes continua possível, mas botão de carrinho e envio desaparecem. O servidor também deve rejeitar novas solicitações.
 6. Comércio mantém entrega/retirada e campos próprios.
 7. CPF completo não deve aparecer em URL, analytics, cardápio público ou mensagem de WhatsApp.
+
+
+## Nome da empresa e demonstrações
+
+Em Minha conta → Dados da empresa, o proprietário pode editar Nome da empresa (1–120 caracteres). Salvar deve atualizar o cabeçalho e preservar os nomes das lojas. Texto vazio deve gerar erro sem apagar o valor salvo. Funcionários não devem receber essa opção nem conseguir alterar pela API. A página inicial deve mostrar uma demonstração de cardápio e uma de catálogo, sem duplicar a versão de consulta e sem o rótulo BETA na marca.
+
+Validação de 11/12/2026: tipos e compilação passaram; interface conferida em 390 e 1440 px com dados simulados; API validada no Supabase com contas temporárias, verificando proprietário, visitante, outra conta, funcionário, nomes inválidos e preservação de plano e lojas. Registros temporários removidos. Esta atualização utiliza a estrutura existente, sem nova migração SQL.
