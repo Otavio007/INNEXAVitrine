@@ -1,3 +1,4 @@
+import { LegalLinks } from "../../ui/LegalLinks";
 import React, { useEffect, useState } from "react";
 import {
   Image,
@@ -346,6 +347,7 @@ function Storefront({ shop }: { shop: Shop }) {
             WhatsApp
           </Button>
         )}
+        <LegalLinks />
         {shop.brand && (
           <Pressable onPress={() => router.push("/")}>
             <Txt muted size={12} style={{ textAlign: "center" }}>
@@ -710,10 +712,10 @@ function Storefront({ shop }: { shop: Shop }) {
                       />
                       <Txt muted size={12}>
                         {lang === "en"
-                          ? "Your CPF identifies open orders at this table. It is not shown on the public menu."
+                          ? "Your CPF groups orders at this table. It is removed 30 days after completion or cancellation and is not shown publicly."
                           : lang === "es"
-                            ? "El CPF identifica los pedidos abiertos de esta mesa. No se muestra en el menú público."
-                            : "Seu CPF identifica os pedidos abertos desta mesa. Ele não aparece no cardápio público."}
+                            ? "El CPF agrupa pedidos de esta mesa. Se elimina 30 días después de finalizar o cancelar el pedido y no se muestra públicamente."
+                            : "Seu CPF identifica e agrupa os pedidos desta mesa. Será removido 30 dias após concluir ou cancelar o pedido. Não aparece no cardápio público."}
                       </Txt>
                     </>
                   ) : (

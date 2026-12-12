@@ -70,12 +70,15 @@ export async function POST(request: Request) {
     const input = await body(request);
     if (input.action !== "reactivate" || typeof input.userId !== "string")
       throw new Error("Operação inválida.");
+    const enabled = await db.rpc("reactivate_account", { actor: input.userId });
+    if (enabled.error) throw enabled.error;
     const restored = await db.auth.admin.updateUserById(input.userId, {
       ban_duration: "none",
     });
-    if (restored.error) throw restored.error;
-    const enabled = await db.rpc("reactivate_account", { actor: input.userId });
-    if (enabled.error) throw enabled.error;
+    if (restored.error) {
+      await db.rpc("deactivate_account", { actor: input.userId });
+      throw restored.error;
+    }
     return Response.json({ ok: true });
   } catch (e) {
     return failure(e);

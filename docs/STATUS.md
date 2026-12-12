@@ -181,3 +181,15 @@ Tipos, compilação e verificação de 44 arquivos públicos passaram. Navegador
 O botão Ver demonstração no topo leva à seção Veja como a vitrine entra na sua rotina, sem sair da página. Rolagem respeita a preferência por movimento reduzido. Prévia administrativa apresentada em moldura de monitor, com recursos de produtos, personalização, pedidos/estoque e lojas/equipe ao lado no computador e abaixo no celular. Mantida a ampliação da captura com dados fictícios e o aviso de disponibilidade conforme o plano. Conteúdo nos três idiomas.
 
 Tipos e compilação passaram. Navegador conferiu 360, 390, 640, 800 e 1440 px, destino do botão, disposição do monitor, abertura/fechamento da prévia, teclado, hover e movimento reduzido. Capturas de computador e celular inspecionadas visualmente.
+
+## Privacidade, suporte e confirmação de recorrência — 12/12/2026
+
+Substituídas políticas preliminares por documentos próprios de privacidade, termos e cookies/armazenamento, nos três idiomas. Identificação e contatos fornecidos pelo usuário. Links em site, cadastro, painel e vitrines. Aviso essencial sem bloqueio, com armazenamento da ciência por versão e tolerância a navegador que bloqueie localStorage. Suporte no menu do painel e telefone institucional no rodapé, sem substituir o contato do lojista.
+
+Contratação e alteração de plano pago exigem confirmação desmarcada por padrão. O servidor valida versão e preço e grava comprovação antes de consultar/criar contrato. Cadastro com plano escolhido aguarda a confirmação no painel. Preço público e contratação usam o cadastro atual, sem valor Pro fixado no cliente. Nenhuma cobrança real foi criada nos testes.
+
+Migração 020 cria relógio de encerramento, remoção de CPF após 30 dias, exclusão operacional após 90 dias de desativação, proteção contra recuperação durante limpeza e preservação restrita de evidência financeira mínima. Worker remove arquivos por Storage API e identidade por Auth Admin API; falhas permitem retomada. Colegas e organizações independentes são preservados. Detalhes de retenção, atendimento e recuperação de backups em docs/PRIVACIDADE.md.
+
+Validação: 38 testes existentes/novos passaram, mais um teste específico do worker para falha de Storage e retomada (39 no total). Tipos, compilação e verificação de segredos públicos passaram. Navegador em 390 e 1440 px verificou aviso sem bloquear, armazenamento bloqueado, políticas PT/EN/ES, cadastro com plano e contratação pelo painel, checkbox obrigatório, mensagem de aceite e suporte simulado. Capturas inspecionadas; quebra do rodapé no celular corrigida.
+
+Em produção, migração 020 aplicada via SQL Editor em 12/12/2026 e confirmada por leitura: tabela instalada, RLS ativo e anon sem EXECUTE na limpeza. Instalado cron independente a cada 15 minutos usando segredo existente no Vault. PRIVACY_RETENTION_ENABLED=true salvo na Vercel para o próximo deploy. Consulta anterior mostrou zero contas além de 90 dias. Nenhuma conta foi apagada manualmente para teste. Publicação e execução real do job ainda serão conferidas após o envio.

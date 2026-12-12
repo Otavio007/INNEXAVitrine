@@ -42,6 +42,12 @@ import {
 } from "../domain/address";
 import { Profile } from "../ui/Profile";
 import { OrganizationSettings } from "../ui/OrganizationSettings";
+import { LegalLinks } from "../ui/LegalLinks";
+import {
+  BILLING_NOTICE_VERSION,
+  legalCopy,
+  SUPPORT_PHONE,
+} from "../domain/legal";
 import { PlanAdministration } from "../ui/PlanAdministration";
 type RecordData = Record<string, any>;
 const states: Record<string, string> = {
@@ -54,7 +60,7 @@ const states: Record<string, string> = {
   cancelled: "Cancelado",
 };
 export default function Dashboard() {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const { c, toggle } = useTheme();
   const compact = useCompact();
   const [loading, setLoading] = useState(true);
@@ -65,6 +71,8 @@ export default function Dashboard() {
       : undefined;
   const checkoutStarted = useRef(false);
   const [checkoutRedirecting, setCheckoutRedirecting] = useState(false);
+  const [billingChoice, setBillingChoice] = useState<string | null>(null);
+  const [renewalAccepted, setRenewalAccepted] = useState(false);
   const [billingReady, setBillingReady] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingSyncEnabled, setBillingSyncEnabled] = useState(false);
@@ -80,6 +88,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<RecordData[]>([]);
   const [diningBills, setDiningBills] = useState<RecordData[]>([]);
   const [plans, setPlans] = useState<RecordData[]>([]);
+  const chosenPlan = plans.find((p) => p.id === billingChoice);
   const [members, setMembers] = useState<RecordData[]>([]);
   const [currentUser, setCurrentUser] = useState("");
   const [subscription, setSubscription] = useState<RecordData | null>(null);
@@ -144,6 +153,7 @@ export default function Dashboard() {
     ["team", t.team],
     ["billing", t.billing],
     ["account", t.account],
+    ["support", legalCopy[lang].support + " ↗"],
     ...(admin ? [["admin", "Admin INNEXA"]] : []),
   ];
   async function load(preferred?: string) {
@@ -288,7 +298,6 @@ export default function Dashboard() {
     )
       return;
     checkoutStarted.current = true;
-    router.replace("/dashboard");
     setTab("billing");
     if (
       org.owner_id !== currentUser ||
@@ -302,10 +311,8 @@ export default function Dashboard() {
       );
       return;
     }
-    setCheckoutRedirecting(true);
-    void billing("change", selectedPlan).finally(() =>
-      setCheckoutRedirecting(false),
-    );
+    setRenewalAccepted(false);
+    setBillingChoice(selectedPlan);
   }, [
     loading,
     org?.id,
@@ -446,7 +453,11 @@ export default function Dashboard() {
       setStoreEditorOpen(false);
     }
   }
-  async function billing(action: string, plan?: string) {
+  async function billing(
+    action: string,
+    plan?: string,
+    acknowledgement?: { accepted: boolean; version: string; price: number },
+  ) {
     let incompleteSync = false;
     const saved = await act(
       async () => {
@@ -457,7 +468,12 @@ export default function Dashboard() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${data.session?.access_token}`,
           },
-          body: JSON.stringify({ organizationId: org!.id, action, plan }),
+          body: JSON.stringify({
+            organizationId: org!.id,
+            action,
+            plan,
+            acknowledgement,
+          }),
         });
         const json = await response.json();
         if (!response.ok) throw new Error(json.error);
@@ -621,7 +637,12 @@ export default function Dashboard() {
             {nav.map(([id, label]) => (
               <Pressable
                 key={id}
+                accessibilityRole="button"
                 onPress={() => {
+                  if (id === "support") {
+                    void Linking.openURL(`https://wa.me/${SUPPORT_PHONE}`);
+                    return;
+                  }
                   setTab(id);
                   setStoreEditorOpen(false);
                   setNewStore(false);
@@ -1419,6 +1440,53 @@ export default function Dashboard() {
             ))}
           </>
         )}
+        {tab === "billing" && billingChoice && chosenPlan && (
+          <Card>
+            <Txt size={22} bold>
+              Confirmar assinatura {chosenPlan.name}
+            </Txt>
+            <Txt>
+              {money(chosenPlan.price_cents)} / mês. Renovação automática até o
+              cancelamento.
+            </Txt>
+            <Txt muted>
+              Você pode cancelar a renovação no painel. O acesso ao período já
+              pago permanece até o vencimento. Mudanças de plano seguem as
+              condições dos termos.
+            </Txt>
+            <Checkbox
+              label={legalCopy[lang].renewal}
+              checked={renewalAccepted}
+              onChange={setRenewalAccepted}
+            />
+            <LegalLinks />
+            <Row>
+              <Button
+                disabled={!renewalAccepted || busy || !billingEnabled}
+                onPress={async () => {
+                  await billing("change", chosenPlan.id, {
+                    accepted: renewalAccepted,
+                    version: BILLING_NOTICE_VERSION,
+                    price: chosenPlan.price_cents,
+                  });
+                  setRenewalAccepted(false);
+                }}
+              >
+                Continuar com a assinatura
+              </Button>
+              <Button
+                secondary
+                disabled={busy}
+                onPress={() => {
+                  setBillingChoice(null);
+                  setRenewalAccepted(false);
+                }}
+              >
+                Voltar
+              </Button>
+            </Row>
+          </Card>
+        )}
         {tab === "billing" && (
           <>
             {!billingEnabled && (
@@ -1480,7 +1548,7 @@ export default function Dashboard() {
                     {p.name}
                   </Txt>
                   <Txt size={30} bold>
-                    {money(p.id === "pro" ? 2990 : p.price_cents)}
+                    {money(p.price_cents)}
                     <Txt muted size={13}>
                       /mês
                     </Txt>
@@ -1495,7 +1563,9 @@ export default function Dashboard() {
                     <Button
                       disabled={busy || !billingEnabled}
                       onPress={() =>
-                        billing(p.id === "free" ? "cancel" : "change", p.id)
+                        p.id === "free"
+                          ? billing("cancel")
+                          : (setRenewalAccepted(false), setBillingChoice(p.id))
                       }
                     >
                       {p.price_cents > (currentPlan?.price_cents ?? 0)
@@ -1537,8 +1607,9 @@ export default function Dashboard() {
               A desativação encerra seu acesso e interrompe as próximas
               renovações. Se você for proprietário, a empresa ficará
               indisponível para os clientes e para a equipe. Lojas, produtos,
-              pedidos e histórico serão preservados para possível recuperação
-              pelo administrador.
+              pedidos e histórico poderão ser recuperados por 90 dias pelo
+              administrador. Depois, dados dispensáveis serão removidos;
+              registros com obrigação de conservação terão tratamento separado.
             </Txt>
             <Field
               label="Digite DESATIVAR para confirmar"
@@ -1645,6 +1716,7 @@ export default function Dashboard() {
             )}
           </Card>
         )}
+        <LegalLinks />
       </Page>
       {editor !== undefined && (
         <ProductEditor

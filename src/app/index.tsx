@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { LegalLinks } from "../ui/LegalLinks";
 import {
   AccessibilityInfo,
   Image,
@@ -152,7 +153,7 @@ export default function Landing() {
             >
               <Badge>{p.name}</Badge>
               <Txt size={36} bold>
-                {money(p.id === "pro" ? 2990 : p.price)}
+                {money(p.price)}
                 <Txt muted size={13}>
                   {" "}
                   / {lang === "pt" ? "mês" : lang === "es" ? "mes" : "month"}
@@ -269,14 +270,7 @@ export default function Landing() {
         <Txt muted size={13}>
           © {new Date().getFullYear()} INNEXA
         </Txt>
-        <Row>
-          <Pressable onPress={() => router.push("/legal/privacy")}>
-            <Txt muted>{t.privacy}</Txt>
-          </Pressable>
-          <Pressable onPress={() => router.push("/legal/terms")}>
-            <Txt muted>{t.terms}</Txt>
-          </Pressable>
-        </Row>
+        <LegalLinks contact />
       </Row>
     </Page>
   );

@@ -24,6 +24,10 @@ import {
   syncProviderState,
   syncSubscription,
 } from "../../server/billing-sync";
+import {
+  validateBillingAcknowledgement,
+  BILLING_NOTICE_VERSION,
+} from "../../domain/legal";
 import { planChange } from "../../domain/billing";
 import type { PlanId } from "../../domain/commerce";
 export function GET() {
@@ -128,6 +132,20 @@ export async function POST(request: Request) {
     if (planResult.error || !planResult.data)
       throw new Error("Plano indisponível.");
     const plan = planResult.data;
+    validateBillingAcknowledgement(input.acknowledgement, plan.price_cents);
+    const recorded = await db
+      .from("billing_acknowledgements")
+      .insert({
+        organization_id: org.id,
+        user_id: user.id,
+        plan_id: plan.id,
+        price_cents: plan.price_cents,
+        notice_version: BILLING_NOTICE_VERSION,
+      });
+    if (recorded.error)
+      throw new Error(
+        "Não foi possível registrar sua confirmação. Tente novamente após atualizar a página.",
+      );
     if (
       sub?.provider_id &&
       sub.status === "pending" &&

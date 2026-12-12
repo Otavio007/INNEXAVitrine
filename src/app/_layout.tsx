@@ -1,4 +1,5 @@
 import React from "react";
+import { EssentialStorageNotice } from "../ui/EssentialStorageNotice";
 import { Stack } from "expo-router";
 import Head from "expo-router/head";
 import { ThemeProvider } from "../ui/theme";
@@ -23,6 +24,7 @@ export default function Layout() {
               contentStyle: { backgroundColor: "#f5f7fb" },
             }}
           />
+          <EssentialStorageNotice />
         </LocaleProvider>
       </ThemeProvider>
     </>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { LegalLinks } from "../ui/LegalLinks";
 import { router, useLocalSearchParams } from "expo-router";
 import { View, Pressable } from "react-native";
 import {
@@ -155,6 +156,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   return (
     <Page>
       <Header showSignup={false} />
+      <LegalLinks />
       <View
         style={{
           width: "100%",
