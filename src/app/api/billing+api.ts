@@ -132,16 +132,23 @@ export async function POST(request: Request) {
     if (planResult.error || !planResult.data)
       throw new Error("Plano indisponível.");
     const plan = planResult.data;
+    if (
+      sub?.provider_id &&
+      sub.status === "pending" &&
+      !sub.cancel_at_period_end &&
+      (sub.next_price_cents ?? sub.billing_amount_cents) !== plan.price_cents
+    )
+      throw new Error(
+        "A contratação pendente tem um preço anterior. Cancele essa contratação antes de confirmar o plano com o valor atual.",
+      );
     validateBillingAcknowledgement(input.acknowledgement, plan.price_cents);
-    const recorded = await db
-      .from("billing_acknowledgements")
-      .insert({
-        organization_id: org.id,
-        user_id: user.id,
-        plan_id: plan.id,
-        price_cents: plan.price_cents,
-        notice_version: BILLING_NOTICE_VERSION,
-      });
+    const recorded = await db.from("billing_acknowledgements").insert({
+      organization_id: org.id,
+      user_id: user.id,
+      plan_id: plan.id,
+      price_cents: plan.price_cents,
+      notice_version: BILLING_NOTICE_VERSION,
+    });
     if (recorded.error)
       throw new Error(
         "Não foi possível registrar sua confirmação. Tente novamente após atualizar a página.",

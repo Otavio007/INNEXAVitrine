@@ -22,6 +22,7 @@ test("API de contratação rejeita aceite ausente/preço adulterado antes de qua
   );
   Object.assign(process.env, vars);
   const original = globalThis.fetch;
+  let pending = false;
   let providerCalls = 0,
     recorded = 0;
   globalThis.fetch = async (input: any, options: any) => {
@@ -40,7 +41,17 @@ test("API de contratação rejeita aceite ausente/preço adulterado antes de qua
     if (table === "organizations")
       value = { id: "org", owner_id: "owner", plan_id: "free", blocked: false };
     if (table === "can_access") value = true;
-    if (table === "subscriptions") value = null;
+    if (table === "subscriptions")
+      value = pending
+        ? {
+            provider_id: "old",
+            status: "pending",
+            plan_id: "pro",
+            cancel_at_period_end: false,
+            billing_amount_cents: 500,
+            next_price_cents: 500,
+          }
+        : null;
     if (table === "plans")
       value = { id: "pro", name: "Pro", price_cents: 2990 };
     if (table === "billing_acknowledgements") {
@@ -108,6 +119,31 @@ test("API de contratação rejeita aceite ausente/preço adulterado antes de qua
   );
   assert.equal(recorded, 1);
   assert.equal(providerCalls, 1);
+  pending = true;
+  const stale = await billing(
+    new Request("https://app.invalid/api/billing", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer fixture",
+        origin: "https://app.invalid",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        organizationId: "org",
+        action: "change",
+        plan: "pro",
+        acknowledgement: {
+          accepted: true,
+          version: BILLING_NOTICE_VERSION,
+          price: 2990,
+        },
+      }),
+    }),
+  );
+  assert.equal(stale.status, 400);
+  assert.match((await stale.json()).error, /preço anterior/);
+  assert.equal(providerCalls, 1);
+  assert.equal(recorded, 1);
 });
 test("endpoint de retenção não executa sem segredo ou com recurso desativado", async (t) => {
   const before = process.env.ENTITLEMENTS_CRON_SECRET,
