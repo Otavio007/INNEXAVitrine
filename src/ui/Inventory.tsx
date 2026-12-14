@@ -236,7 +236,7 @@ function History({ target, close }: { target: Target; close: () => void }) {
   );
 }
 
-function Sales({ store, refresh }: { store: string; refresh: number }) {
+export function Sales({ store, refresh }: { store: string; refresh: number }) {
   const [days, setDays] = useState(30);
   const [sales, setSales] = useState<Sale[]>([]);
   const [busy, setBusy] = useState(true);
@@ -311,6 +311,161 @@ function Sales({ store, refresh }: { store: string; refresh: number }) {
   );
 }
 
+type StockRow = {
+  key: string;
+  product: string;
+  variant: string | null;
+  label: string;
+  stock: number;
+};
+
+function BulkStock({
+  store,
+  products,
+  onClose,
+  onSaved,
+}: {
+  store: string;
+  products: Product[];
+  onClose: () => void;
+  onSaved: (count: number) => void;
+}) {
+  const [changes, setChanges] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const rows = products.flatMap<StockRow>((p) => {
+    if (p.stock_mode === "untracked") return [];
+    return p.variants.length
+      ? p.variants.flatMap((v) =>
+          v.linked && v.stock !== null
+            ? [
+                {
+                  key: p.id + ":" + v.id,
+                  product: p.id,
+                  variant: v.id,
+                  label: p.name + " · " + v.name,
+                  stock: v.stock,
+                },
+              ]
+            : [],
+        )
+      : p.stock !== null
+        ? [
+            {
+              key: p.id,
+              product: p.id,
+              variant: null,
+              label: p.name,
+              stock: p.stock,
+            },
+          ]
+        : [];
+  });
+  const edited = rows.filter(
+    (row) =>
+      changes[row.key] !== undefined && changes[row.key] !== String(row.stock),
+  );
+  const term = search.trim().toLocaleLowerCase();
+
+  async function save() {
+    if (busy || !edited.length) return;
+    if (
+      edited.some((row) => {
+        const value = changes[row.key];
+        return (
+          !/^-?d+$/.test(value) ||
+          Number(value) < -2147483648 ||
+          Number(value) > 2147483647
+        );
+      })
+    ) {
+      setError(
+        "Informe uma quantidade inteira válida para cada saldo alterado.",
+      );
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const count = await rpc<number>("adjust_inventory_batch", {
+        shop: store,
+        reason_text: reason.trim(),
+        changes: edited.map((row) => ({
+          product: row.product,
+          variant: row.variant,
+          expected: row.stock,
+          quantity: Number(changes[row.key]),
+        })),
+      });
+      onSaved(count);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt muted>
+        Informe o saldo final de cada item. O motivo será registrado no
+        histórico de todos os ajustes.
+      </Txt>
+      <Field
+        label="Buscar item ou variação"
+        value={search}
+        onChangeText={setSearch}
+      />
+      {rows
+        .filter((row) => row.label.toLocaleLowerCase().includes(term))
+        .map((row) => (
+          <Row
+            key={row.key}
+            style={{ alignItems: "center", justifyContent: "space-between" }}
+          >
+            <View style={{ flex: 2, minWidth: 140 }}>
+              <Txt bold>{row.label}</Txt>
+              <Txt muted size={12}>
+                Saldo atual: {row.stock}
+              </Txt>
+            </View>
+            <Field
+              label={"Novo saldo · " + row.label}
+              value={changes[row.key] ?? String(row.stock)}
+              keyboardType="numbers-and-punctuation"
+              editable={!busy}
+              onChangeText={(value) =>
+                setChanges((old) => ({ ...old, [row.key]: value }))
+              }
+            />
+          </Row>
+        ))}
+      {!rows.length && <Txt muted>Nenhum produto com controle de estoque.</Txt>}
+      <Field
+        label="Motivo dos ajustes"
+        value={reason}
+        onChangeText={setReason}
+        maxLength={500}
+        editable={!busy}
+      />
+      <Notice message={error} error />
+      <Row>
+        <Button
+          disabled={busy || !edited.length || reason.trim().length < 3}
+          onPress={save}
+        >
+          {busy ? "Salvando…" : "Salvar saldos (" + edited.length + ")"}
+        </Button>
+        <Button secondary disabled={busy} onPress={onClose}>
+          Cancelar edição
+        </Button>
+      </Row>
+    </View>
+  );
+}
+
 export function InventoryPanel({
   store,
   canAccessReports,
@@ -334,6 +489,7 @@ export function InventoryPanel({
     target: Target;
   } | null>(null);
   const [status, setStatus] = useState("");
+  const [bulk, setBulk] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -444,84 +600,119 @@ export function InventoryPanel({
       {canAccessStock && !summary.can_view && (
         <Notice message="" error requirement={{ feature: "stock" }} />
       )}
-      {canAccessReports && !summary.can_report && (
-        <Notice message="" error requirement={{ feature: "statistics" }} />
-      )}
       {summary.can_view && (
         <Card>
-          <Row style={{ justifyContent: "space-between" }}>
+          <Row
+            style={{ justifyContent: "space-between", alignItems: "center" }}
+          >
             <Txt bold size={19}>
               Estoque da loja
             </Txt>
-            <Button
-              secondary
-              disabled={busy}
-              onPress={() => setRefresh((value) => value + 1)}
-            >
-              {busy ? "Atualizando…" : "Atualizar"}
-            </Button>
+            <Row style={{ gap: 6 }}>
+              {!bulk && summary.can_adjust && (
+                <Button
+                  secondary
+                  disabled={busy}
+                  onPress={() => {
+                    setAction(null);
+                    setBulk(true);
+                  }}
+                >
+                  Editar em lote
+                </Button>
+              )}
+              {!bulk && (
+                <Button
+                  secondary={!onlyLow}
+                  onPress={() => setOnlyLow(!onlyLow)}
+                >
+                  Estoque baixo
+                </Button>
+              )}
+              <Button
+                secondary
+                disabled={busy || bulk}
+                onPress={() => setRefresh((value) => value + 1)}
+              >
+                {busy ? "Atualizando…" : "Atualizar"}
+              </Button>
+            </Row>
           </Row>
-          <Row>
-            <Field
-              label="Buscar produto, variação ou SKU"
-              value={search}
-              onChangeText={setSearch}
+          {bulk ? (
+            <BulkStock
+              store={store}
+              products={summary.products}
+              onClose={() => setBulk(false)}
+              onSaved={(count) => {
+                setBulk(false);
+                setStatus(count + " saldo(s) atualizado(s).");
+                setRefresh((value) => value + 1);
+                onAdjusted();
+              }}
             />
-            <Button secondary={!onlyLow} onPress={() => setOnlyLow(!onlyLow)}>
-              Estoque baixo
-            </Button>
-          </Row>
-          <Notice message={status} />
-          {products.map((p) => {
-            const open = expanded.includes(p.id);
-            const alerts = lowCount(p);
-            return (
-              <View key={p.id} style={{ gap: 8, paddingVertical: 5 }}>
-                <Row style={{ justifyContent: "space-between" }}>
-                  <View style={{ flex: 1, minWidth: 130 }}>
-                    <Txt bold>{p.name}</Txt>
-                    <Txt muted size={12}>
-                      {p.variants.length && p.stock_mode !== "untracked"
-                        ? p.variants.length +
-                          " variações" +
-                          (alerts
-                            ? " · " + alerts + " com estoque baixo ou esgotadas"
-                            : "")
-                        : balanceLabel(p, p.stock)}
-                    </Txt>
+          ) : (
+            <>
+              <Row>
+                <Field
+                  label="Buscar produto, variação ou SKU"
+                  value={search}
+                  onChangeText={setSearch}
+                />
+              </Row>
+              <Notice message={status} />
+              {products.map((p) => {
+                const open = expanded.includes(p.id);
+                const alerts = lowCount(p);
+                return (
+                  <View key={p.id} style={{ gap: 8, paddingVertical: 5 }}>
+                    <Row style={{ justifyContent: "space-between" }}>
+                      <View style={{ flex: 1, minWidth: 130 }}>
+                        <Txt bold>{p.name}</Txt>
+                        <Txt muted size={12}>
+                          {p.variants.length && p.stock_mode !== "untracked"
+                            ? p.variants.length +
+                              " variações" +
+                              (alerts
+                                ? " · " +
+                                  alerts +
+                                  " com estoque baixo ou esgotadas"
+                                : "")
+                            : balanceLabel(p, p.stock)}
+                        </Txt>
+                      </View>
+                      {!!p.variants.length && (
+                        <Button
+                          secondary
+                          onPress={() =>
+                            setExpanded((old) =>
+                              open
+                                ? old.filter((id) => id !== p.id)
+                                : [...old, p.id],
+                            )
+                          }
+                        >
+                          {open ? "Recolher" : "Ver variações"}
+                        </Button>
+                      )}
+                    </Row>
+                    {summary.can_adjust && renderActions(p)}
+                    {open &&
+                      p.variants.map((v) => (
+                        <View key={v.id} style={{ gap: 6, paddingLeft: 14 }}>
+                          <Txt bold size={14}>
+                            {v.name} · {balanceLabel(p, v.stock)}
+                          </Txt>
+                          {summary.can_adjust && renderActions(p, v)}
+                        </View>
+                      ))}
                   </View>
-                  {!!p.variants.length && (
-                    <Button
-                      secondary
-                      onPress={() =>
-                        setExpanded((old) =>
-                          open
-                            ? old.filter((id) => id !== p.id)
-                            : [...old, p.id],
-                        )
-                      }
-                    >
-                      {open ? "Recolher" : "Ver variações"}
-                    </Button>
-                  )}
-                </Row>
-                {summary.can_adjust && renderActions(p)}
-                {open &&
-                  p.variants.map((v) => (
-                    <View key={v.id} style={{ gap: 6, paddingLeft: 14 }}>
-                      <Txt bold size={14}>
-                        {v.name} · {balanceLabel(p, v.stock)}
-                      </Txt>
-                      {summary.can_adjust && renderActions(p, v)}
-                    </View>
-                  ))}
-              </View>
-            );
-          })}
-          {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
+                );
+              })}
+              {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
+            </>
+          )}
         </Card>
       )}
-      {summary.can_report && <Sales store={store} refresh={refresh} />}
     </>
   );
 }

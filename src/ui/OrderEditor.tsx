@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, View, ScrollView } from "react-native";
+import { Modal, View, ScrollView, Pressable } from "react-native";
 import { rpc } from "../lib/supabase";
 import { Card, Txt, Row, Field, Button, Notice, useTheme } from "./theme";
 type Data = Record<string, any>;
@@ -28,6 +28,17 @@ export function OrderEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [choosing, setChoosing] = useState(false);
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLocaleLowerCase();
+  const availableProducts = products.filter(
+    (product) =>
+      product.store_products?.some(
+        (entry: Data) => entry.store_id === order.store_id && entry.available,
+      ) &&
+      [product.name, product.sku].some((value) =>
+        value?.toLocaleLowerCase().includes(term),
+      ),
+  );
   function edit(index: number, key: string, value: unknown) {
     setLines((ls) =>
       ls.map((l, i) => (i === index ? { ...l, [key]: value } : l)),
@@ -102,15 +113,28 @@ export function OrderEditor({
                 />
                 {!!p?.product_variants.length && (
                   <Row>
-                    {p.product_variants.map((v: Data) => (
-                      <Button
-                        key={v.id}
-                        secondary={line.variantId !== v.id}
-                        onPress={() => edit(index, "variantId", v.id)}
-                      >
-                        {v.name}
-                      </Button>
-                    ))}
+                    {p.product_variants
+                      .filter(
+                        (v: Data) =>
+                          line.variantId === v.id ||
+                          p.store_products?.some(
+                            (entry: Data) =>
+                              entry.store_id === order.store_id &&
+                              entry.store_variants?.some(
+                                (sv: Data) =>
+                                  sv.variant_id === v.id && sv.available,
+                              ),
+                          ),
+                      )
+                      .map((v: Data) => (
+                        <Button
+                          key={v.id}
+                          secondary={line.variantId !== v.id}
+                          onPress={() => edit(index, "variantId", v.id)}
+                        >
+                          {v.name}
+                        </Button>
+                      ))}
                   </Row>
                 )}
                 {p?.product_addon_groups.map((pg: Data) => {
@@ -167,28 +191,53 @@ export function OrderEditor({
           <Button secondary onPress={() => setChoosing(!choosing)}>
             ＋ Adicionar produto
           </Button>
-          {choosing &&
-            products.map((p) => (
-              <Button
-                key={p.id}
-                secondary
-                onPress={() => {
-                  setLines([
-                    ...lines,
-                    {
-                      key: `new-${Date.now()}`,
-                      productId: p.id,
-                      quantity: String(p.minimum_quantity),
-                      addonIds: [],
-                      note: "",
-                    },
-                  ]);
-                  setChoosing(false);
-                }}
-              >
-                {p.name}
-              </Button>
-            ))}
+          {choosing && (
+            <View style={{ gap: 8 }}>
+              <Field
+                label="Buscar produto por nome ou SKU"
+                value={search}
+                onChangeText={setSearch}
+              />
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 240 }}>
+                {availableProducts.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={"Adicionar " + p.name}
+                    style={{
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderColor: c.border,
+                    }}
+                    onPress={() => {
+                      setLines((items) => [
+                        ...items,
+                        {
+                          key: "new-" + p.id + "-" + Date.now(),
+                          productId: p.id,
+                          quantity: String(p.minimum_quantity),
+                          addonIds: [],
+                          note: "",
+                        },
+                      ]);
+                      setSearch("");
+                      setChoosing(false);
+                    }}
+                  >
+                    <Txt bold>{p.name}</Txt>
+                    {!!p.sku && (
+                      <Txt size={12} muted>
+                        {p.sku}
+                      </Txt>
+                    )}
+                  </Pressable>
+                ))}
+                {!availableProducts.length && (
+                  <Txt muted>Nenhum produto encontrado.</Txt>
+                )}
+              </ScrollView>
+            </View>
+          )}
           <Notice message={error} error />
           <Button disabled={busy || !lines.length} onPress={save}>
             {busy ? "Salvando…" : "Confirmar alteração"}

@@ -265,6 +265,41 @@ test("Inventário usa a variação e a loja em saldos, vendas e movimentos", asy
     9,
   );
   assert.equal(await stockM(), 4);
+  const current = await inventory();
+  const single = current.products.find((item) => item.name === "Caneca")!;
+  const variantChange = { product: sp, variant: sm, expected: 4, quantity: 11 };
+  const callBatch = (changes: object[]) =>
+    value<number>(
+      "select public.adjust_inventory_batch($1,$2,'Contagem de demonstração') value",
+      [shop, JSON.stringify(changes)],
+    );
+  await assert.rejects(
+    callBatch([
+      variantChange,
+      { product: single.id, variant: null, expected: 999, quantity: 12 },
+    ]),
+    /estoque de um dos itens mudou/,
+  );
+  assert.equal(await stockM(), 4);
+  assert.equal(
+    await callBatch([
+      variantChange,
+      {
+        product: single.id,
+        variant: null,
+        expected: single.stock,
+        quantity: 12,
+      },
+    ]),
+    2,
+  );
+  assert.equal(await stockM(), 11);
+  assert.equal(
+    (await inventory()).products.find((item) => item.id === single.id)?.stock,
+    12,
+  );
+  assert.equal((await history(true))[0].balance_after, 11);
+
   await db.query("select public.set_member($1,$2,$3,$4)", [
     org,
     staff,

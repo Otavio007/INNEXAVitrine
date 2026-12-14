@@ -6,6 +6,7 @@ import {
   Platform,
   Modal,
   ScrollView,
+  useWindowDimensions,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
@@ -28,7 +29,8 @@ import { money } from "../domain/commerce";
 import { maskCpf } from "../domain/dining";
 import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
-import { InventoryPanel } from "../ui/Inventory";
+import { InventoryPanel, Sales } from "../ui/Inventory";
+import { OrderStatusSelect } from "../ui/OrderStatusSelect";
 import { Reports } from "../ui/Reports";
 import {
   PlanAccessContext,
@@ -112,6 +114,8 @@ export default function Dashboard() {
     undefined,
   );
   const [order, setOrder] = useState<RecordData | null>(null);
+  const { width: viewportWidth } = useWindowDimensions();
+  const [nextOrderStatus, setNextOrderStatus] = useState("");
   const [restore, setRestore] = useState<string[]>([]);
   const [editingOrder, setEditingOrder] = useState(false);
   const [name, setName] = useState("");
@@ -163,7 +167,6 @@ export default function Dashboard() {
   const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
     ["inventory", "Inventário"],
-    ["reports", "Relatórios"],
     ["orders", t.orders],
     ["stores", t.stores],
     ["products", t.products],
@@ -518,6 +521,13 @@ export default function Dashboard() {
         "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
       );
   }
+  const currentOrderStage: Record<string, string> = {
+    initiated: "received",
+    received: "confirmed",
+    confirmed: "preparing",
+    preparing: "ready",
+    ready: "completed",
+  };
   async function orderStatus(next: string) {
     if (!order) return;
     const success = await act(() =>
@@ -825,6 +835,7 @@ export default function Dashboard() {
                   key={o.id}
                   onPress={() => {
                     setOrder(o);
+                    setNextOrderStatus("");
                     setRestore([]);
                   }}
                 >
@@ -841,6 +852,31 @@ export default function Dashboard() {
                 <Txt muted>Suas solicitações aparecerão aqui.</Txt>
               )}
             </Card>
+            {!canAccessReports ? (
+              <Notice
+                message="Você não tem permissão para visualizar os relatórios desta loja."
+                error
+              />
+            ) : currentPlan?.plan_features &&
+              !hasPlanFeature(currentPlan as DashboardPlan, "statistics") ? (
+              <Notice
+                message=""
+                error
+                requirement={{ feature: "statistics" }}
+              />
+            ) : (
+              <>
+                <Txt bold size={22}>
+                  Relatórios
+                </Txt>
+                <Reports
+                  key={shop}
+                  store={shop}
+                  currency={selected?.currency}
+                />
+                <Sales key={shop + "-sales"} store={shop} refresh={0} />
+              </>
+            )}
           </>
         )}
         {tab === "categories" && (
@@ -849,18 +885,6 @@ export default function Dashboard() {
             canEdit={Boolean(canEditCatalogue)}
           />
         )}
-        {tab === "reports" &&
-          (!canAccessReports ? (
-            <Notice
-              message="Você não tem permissão para visualizar os relatórios desta loja."
-              error
-            />
-          ) : currentPlan?.plan_features &&
-            !hasPlanFeature(currentPlan as DashboardPlan, "statistics") ? (
-            <Notice message="" error requirement={{ feature: "statistics" }} />
-          ) : (
-            <Reports key={shop} store={shop} currency={selected?.currency} />
-          ))}
         {tab === "inventory" && (
           <InventoryPanel
             key={shop}
@@ -1007,46 +1031,57 @@ export default function Dashboard() {
                 </Button>
               ))}
             </Row>
-            {orders
-              .filter(
-                (o) =>
-                  (!orderFilter || o.status === orderFilter) &&
-                  `${o.reference} ${o.buyer_name} ${o.table_number ? "Mesa " + o.table_number : ""}`
-                    .toLocaleLowerCase()
-                    .includes(orderSearch.trim().toLocaleLowerCase()),
-              )
-              .map((o) => (
-                <Pressable
-                  key={o.id}
-                  onPress={() => {
-                    setOrder(o);
-                    setRestore([]);
-                  }}
-                >
-                  <Card>
-                    <Row style={{ justifyContent: "space-between" }}>
-                      <View>
-                        <Txt bold>{o.reference}</Txt>
-                        <Txt muted>
-                          {o.buyer_name}
-                          {o.table_number
-                            ? " · Mesa " + o.table_number
-                            : ""} ·{" "}
-                          {new Date(o.created_at).toLocaleDateString()}
+            <Row style={{ gap: 10, alignItems: "stretch" }}>
+              {orders
+                .filter(
+                  (o) =>
+                    (!orderFilter || o.status === orderFilter) &&
+                    `${o.reference} ${o.buyer_name} ${o.table_number ? "Mesa " + o.table_number : ""}`
+                      .toLocaleLowerCase()
+                      .includes(orderSearch.trim().toLocaleLowerCase()),
+                )
+                .map((o) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={{
+                      width:
+                        viewportWidth >= 1050
+                          ? "32%"
+                          : viewportWidth >= 650
+                            ? "48%"
+                            : "100%",
+                    }}
+                    key={o.id}
+                    onPress={() => {
+                      setOrder(o);
+                      setRestore([]);
+                    }}
+                  >
+                    <Card style={{ padding: 12, gap: 5, minHeight: 100 }}>
+                      <Row style={{ justifyContent: "space-between", gap: 4 }}>
+                        <View>
+                          <Txt bold>{o.reference}</Txt>
+                          <Txt muted>
+                            {o.buyer_name}
+                            {o.table_number
+                              ? " · Mesa " + o.table_number
+                              : ""}{" "}
+                            · {new Date(o.created_at).toLocaleDateString()}
+                          </Txt>
+                        </View>
+                        <Badge>{states[o.status]}</Badge>
+                        <Txt bold>
+                          {money(
+                            o.subtotal_cents + o.delivery_fee_cents,
+                            selected?.currency,
+                          )}
+                          {o.has_inquiry ? " + sob consulta" : ""}
                         </Txt>
-                      </View>
-                      <Badge>{states[o.status]}</Badge>
-                      <Txt bold>
-                        {money(
-                          o.subtotal_cents + o.delivery_fee_cents,
-                          selected?.currency,
-                        )}
-                        {o.has_inquiry ? " + sob consulta" : ""}
-                      </Txt>
-                    </Row>
-                  </Card>
-                </Pressable>
-              ))}
+                      </Row>
+                    </Card>
+                  </Pressable>
+                ))}
+            </Row>
             {!orders.length && (
               <Card>
                 <Txt muted>Nenhuma solicitação.</Txt>
@@ -1899,37 +1934,37 @@ export default function Dashboard() {
                   {money(order.subtotal_cents + order.delivery_fee_cents)}
                   {order.has_inquiry ? " + sob consulta" : ""}
                 </Txt>
-                <Row>
-                  {(order.status === "initiated"
-                    ? ["received"]
-                    : order.status === "received"
-                      ? ["confirmed"]
-                      : order.status === "confirmed"
-                        ? ["preparing"]
-                        : order.status === "preparing"
-                          ? ["ready"]
-                          : order.status === "ready"
-                            ? ["completed"]
-                            : []
-                  ).map((next) => (
+                {currentOrderStage[order.status] && (
+                  <Row style={{ alignItems: "flex-end" }}>
+                    <View style={{ flex: 1, minWidth: 170 }}>
+                      <OrderStatusSelect
+                        label="Fase do pedido"
+                        value={nextOrderStatus || order.status}
+                        options={[
+                          { value: order.status, label: states[order.status] },
+                          {
+                            value: currentOrderStage[order.status],
+                            label: states[currentOrderStage[order.status]],
+                          },
+                          { value: "cancelled", label: "Cancelar pedido" },
+                        ]}
+                        disabled={busy}
+                        onChange={setNextOrderStatus}
+                      />
+                    </View>
                     <Button
-                      key={next}
-                      disabled={busy}
-                      onPress={() => orderStatus(next)}
+                      disabled={
+                        busy ||
+                        !nextOrderStatus ||
+                        nextOrderStatus === order.status
+                      }
+                      danger={nextOrderStatus === "cancelled"}
+                      onPress={() => orderStatus(nextOrderStatus)}
                     >
-                      {states[next]}
+                      Salvar fase
                     </Button>
-                  ))}
-                  {!["completed", "cancelled"].includes(order.status) && (
-                    <Button
-                      secondary
-                      disabled={busy}
-                      onPress={() => orderStatus("cancelled")}
-                    >
-                      Cancelar pedido
-                    </Button>
-                  )}
-                </Row>
+                  </Row>
+                )}
                 <Txt muted size={12}>
                   Ao cancelar, apenas os itens marcados serão devolvidos ao
                   estoque.
