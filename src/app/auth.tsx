@@ -157,7 +157,6 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   return (
     <Page>
       <Header showSignup={false} />
-      <LegalLinks />
       <View
         style={{
           width: "100%",
@@ -338,6 +337,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
           )}
         </Card>
       </View>
+      <LegalLinks credit />
     </Page>
   );
 }

@@ -332,22 +332,17 @@ function Storefront({ shop }: { shop: Shop }) {
           onOpen={open}
         />
         {!visible.length && <Txt muted>{t.empty}</Txt>}
-        {!shop.demo && (
-          <Button
-            secondary
-            onPress={() =>
-              Linking.openURL(
-                whatsappLink(
+        <LegalLinks
+          credit
+          shopWhatsApp={
+            shop.demo
+              ? undefined
+              : whatsappLink(
                   shop.whatsapp,
                   "Olá! Gostaria de mais informações.",
-                ),
-              )
-            }
-          >
-            WhatsApp
-          </Button>
-        )}
-        <LegalLinks />
+                )
+          }
+        />
         {shop.brand && (
           <Pressable onPress={() => router.push("/")}>
             <Txt muted size={12} style={{ textAlign: "center" }}>

@@ -167,7 +167,10 @@ export function quoteCart(products: Product[], cart: CartLine[]) {
     hasInquiry: lines.some((l) => l.total === null),
   };
 }
-export function whatsappLink(phone: string, message: string) {
+export function whatsappLink(
+  phone: string,
+  message: string,
+): `https://wa.me/${string}` {
   const digits = phone.replace(/\D/g, "");
   if (!/^[1-9]\d{9,14}$/.test(digits))
     throw new Error("WhatsApp deve incluir o código do país e DDD.");

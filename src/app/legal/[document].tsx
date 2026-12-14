@@ -41,7 +41,7 @@ export default function Legal() {
             </React.Fragment>
           ))}
       </Card>
-      <LegalLinks contact />
+      <LegalLinks contact credit />
     </Page>
   );
 }

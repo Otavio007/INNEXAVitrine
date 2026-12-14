@@ -1822,7 +1822,7 @@ export default function Dashboard() {
             )}
           </Card>
         )}
-        <LegalLinks />
+        <LegalLinks credit />
       </Page>
       {editor !== undefined && (
         <ProductEditor

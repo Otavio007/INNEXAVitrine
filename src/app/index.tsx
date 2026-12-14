@@ -278,7 +278,7 @@ export default function Landing() {
           <Txt muted size={13}>
             © {new Date().getFullYear()} INNEXA
           </Txt>
-          <LegalLinks contact />
+          <LegalLinks contact credit />
         </Row>
       </Page>
       <FloatingWhatsApp />
