@@ -61,8 +61,7 @@ import {
 import { PlanAdministration } from "../ui/PlanAdministration";
 type RecordData = Record<string, any>;
 const states: Record<string, string> = {
-  initiated: "Iniciada na vitrine",
-  received: "Recebida",
+  pending: "Pendente",
   confirmed: "Confirmado",
   preparing: "Em preparação",
   ready: "Pronto",
@@ -70,12 +69,14 @@ const states: Record<string, string> = {
   cancelled: "Cancelado",
 };
 const nextOrderStage: Record<string, string> = {
-  initiated: "received",
-  received: "confirmed",
+  pending: "confirmed",
   confirmed: "preparing",
   preparing: "ready",
   ready: "completed",
 };
+function displayOrderStage(status: string) {
+  return status === "initiated" || status === "received" ? "pending" : status;
+}
 const orderStageOptions = Object.entries(states).map(([value, label]) => ({
   value,
   label,
@@ -533,7 +534,8 @@ export default function Dashboard() {
         "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
       );
   }
-  const followingStage = order ? nextOrderStage[order.status] : undefined;
+  const displayedOrderStage = order ? displayOrderStage(order.status) : "";
+  const followingStage = nextOrderStage[displayedOrderStage];
   const canSaveOrderStage = Boolean(
     followingStage &&
     (nextOrderStatus === followingStage || nextOrderStatus === "cancelled"),
@@ -834,7 +836,7 @@ export default function Dashboard() {
                       <Txt bold>{o.reference}</Txt>
                       <Txt muted>{o.buyer_name}</Txt>
                     </View>
-                    <Badge>{states[o.status]}</Badge>
+                    <Badge>{states[displayOrderStage(o.status)]}</Badge>
                   </Row>
                 </Pressable>
               ))}
@@ -1037,7 +1039,8 @@ export default function Dashboard() {
               {orders
                 .filter(
                   (o) =>
-                    (!orderFilter || o.status === orderFilter) &&
+                    (!orderFilter ||
+                      displayOrderStage(o.status) === orderFilter) &&
                     `${o.reference} ${o.buyer_name} ${o.table_number ? "Mesa " + o.table_number : ""}`
                       .toLocaleLowerCase()
                       .includes(orderSearch.trim().toLocaleLowerCase()),
@@ -1071,7 +1074,7 @@ export default function Dashboard() {
                             · {new Date(o.created_at).toLocaleDateString()}
                           </Txt>
                         </View>
-                        <Badge>{states[o.status]}</Badge>
+                        <Badge>{states[displayOrderStage(o.status)]}</Badge>
                         <Txt bold>
                           {money(
                             o.subtotal_cents + o.delivery_fee_cents,
@@ -1889,7 +1892,7 @@ export default function Dashboard() {
                     Fechar
                   </Button>
                 </Row>
-                <Badge>{states[order.status]}</Badge>
+                <Badge>{states[displayedOrderStage]}</Badge>
                 <Txt>{order.buyer_name}</Txt>
                 {order.fulfillment === "dine_in" && (
                   <Txt muted>
@@ -1940,7 +1943,7 @@ export default function Dashboard() {
                   <View style={{ flex: 1, minWidth: 170 }}>
                     <OrderStatusSelect
                       label="Fase do pedido"
-                      value={nextOrderStatus || order.status}
+                      value={nextOrderStatus || displayedOrderStage}
                       options={orderStageOptions}
                       disabled={busy}
                       onChange={setNextOrderStatus}
@@ -1961,11 +1964,11 @@ export default function Dashboard() {
                     Pedido encerrado. As fases estão disponíveis para consulta.
                   </Txt>
                 ) : nextOrderStatus &&
-                  nextOrderStatus !== order.status &&
+                  nextOrderStatus !== displayedOrderStage &&
                   !canSaveOrderStage ? (
                   <Txt muted size={12}>
-                    A partir de {states[order.status]}, você pode avançar para{" "}
-                    {states[followingStage]} ou cancelar o pedido.
+                    A partir de {states[displayedOrderStage]}, você pode avançar
+                    para {states[followingStage]} ou cancelar o pedido.
                   </Txt>
                 ) : null}
                 <Txt muted size={12}>

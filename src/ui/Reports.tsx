@@ -58,6 +58,9 @@ export function Reports({
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const byStatus = report?.advanced?.by_status ?? {};
+  const { initiated = 0, received = 0, ...otherStatuses } = byStatus;
+  const counts = { pending: initiated + received, ...otherStatuses };
   async function load() {
     setLoading(true);
     setError("");
@@ -149,26 +152,23 @@ export function Reports({
               <Txt bold size={30}>
                 {money(report.advanced.completed_value_cents, currency)}
               </Txt>
-              {Object.entries(report.advanced.by_status ?? {}).map(
-                ([status, count]) => (
-                  <Row key={status} style={{ justifyContent: "space-between" }}>
-                    <Txt>
-                      {(
-                        {
-                          initiated: "Iniciados",
-                          received: "Recebidos",
-                          confirmed: "Confirmados",
-                          preparing: "Em preparação",
-                          ready: "Prontos",
-                          completed: "Concluídos",
-                          cancelled: "Cancelados",
-                        } as Record<string, string>
-                      )[status] ?? status}
-                    </Txt>
-                    <Txt bold>{count}</Txt>
-                  </Row>
-                ),
-              )}
+              {Object.entries(counts).map(([status, count]) => (
+                <Row key={status} style={{ justifyContent: "space-between" }}>
+                  <Txt>
+                    {(
+                      {
+                        pending: "Pendentes",
+                        confirmed: "Confirmados",
+                        preparing: "Em preparação",
+                        ready: "Prontos",
+                        completed: "Concluídos",
+                        cancelled: "Cancelados",
+                      } as Record<string, string>
+                    )[status] ?? status}
+                  </Txt>
+                  <Txt bold>{count}</Txt>
+                </Row>
+              ))}
             </Card>
           )}
         </>

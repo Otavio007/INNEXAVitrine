@@ -125,8 +125,7 @@ test("PostgreSQL: recriação, isolamento, solicitações e estoque transacional
   await db.exec(
     `set role authenticated; set request.jwt.claim.role='authenticated';`,
   );
-  for (const o of [a, b])
-    await db.query("select public.change_order($1,'received')", [o.id]);
+  await db.query("select public.change_order($1,'received')", [b.id]);
   await db.query("select public.change_order($1,'confirmed')", [a.id]);
   await db.query("select public.change_order($1,'confirmed')", [a.id]);
   await assert.rejects(() =>
@@ -141,13 +140,13 @@ test("PostgreSQL: recriação, isolamento, solicitações e estoque transacional
     0,
   );
   await assert.rejects(() =>
-    db.query("select public.edit_confirmed_order($1,3,$2)", [
+    db.query("select public.edit_confirmed_order($1,2,$2)", [
       a.id,
       [{ productId: product, quantity: 2, addonIds: [] }],
     ]),
   );
   await db.query("select public.adjust_stock($1,null,2,'Reposição')", [sp]);
-  await db.query("select public.edit_confirmed_order($1,3,$2)", [
+  await db.query("select public.edit_confirmed_order($1,2,$2)", [
     a.id,
     [{ productId: product, quantity: 2, addonIds: [] }],
   ]);
@@ -161,10 +160,10 @@ test("PostgreSQL: recriação, isolamento, solicitações e estoque transacional
   );
   await assert.rejects(
     () =>
-      db.query("select public.edit_confirmed_order($1,3,$2)", [a.id, lines]),
+      db.query("select public.edit_confirmed_order($1,2,$2)", [a.id, lines]),
     "stale version rejected",
   );
-  await db.query("select public.edit_confirmed_order($1,4,$2)", [a.id, lines]);
+  await db.query("select public.edit_confirmed_order($1,3,$2)", [a.id, lines]);
   const item = (
     await db.query<{ id: string }>(
       "select id from public.order_items where order_id=$1",
