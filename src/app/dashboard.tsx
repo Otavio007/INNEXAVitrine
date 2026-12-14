@@ -69,6 +69,17 @@ const states: Record<string, string> = {
   completed: "Concluído",
   cancelled: "Cancelado",
 };
+const nextOrderStage: Record<string, string> = {
+  initiated: "received",
+  received: "confirmed",
+  confirmed: "preparing",
+  preparing: "ready",
+  ready: "completed",
+};
+const orderStageOptions = Object.entries(states).map(([value, label]) => ({
+  value,
+  label,
+}));
 export default function Dashboard() {
   const { t, lang } = useLocale();
   const { c, toggle } = useTheme();
@@ -522,15 +533,14 @@ export default function Dashboard() {
         "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
       );
   }
-  const currentOrderStage: Record<string, string> = {
-    initiated: "received",
-    received: "confirmed",
-    confirmed: "preparing",
-    preparing: "ready",
-    ready: "completed",
-  };
+  const followingStage = order ? nextOrderStage[order.status] : undefined;
+  const canSaveOrderStage = Boolean(
+    followingStage &&
+    (nextOrderStatus === followingStage || nextOrderStatus === "cancelled"),
+  );
   async function orderStatus(next: string) {
-    if (!order) return;
+    if (!order || busy || !canSaveOrderStage || next !== nextOrderStatus)
+      return;
     const success = await act(() =>
       rpc("change_order", {
         order_ref: order.id,
@@ -1926,37 +1936,38 @@ export default function Dashboard() {
                   {money(order.subtotal_cents + order.delivery_fee_cents)}
                   {order.has_inquiry ? " + sob consulta" : ""}
                 </Txt>
-                {currentOrderStage[order.status] && (
-                  <Row style={{ alignItems: "flex-end" }}>
-                    <View style={{ flex: 1, minWidth: 170 }}>
-                      <OrderStatusSelect
-                        label="Fase do pedido"
-                        value={nextOrderStatus || order.status}
-                        options={[
-                          { value: order.status, label: states[order.status] },
-                          {
-                            value: currentOrderStage[order.status],
-                            label: states[currentOrderStage[order.status]],
-                          },
-                          { value: "cancelled", label: "Cancelar pedido" },
-                        ]}
-                        disabled={busy}
-                        onChange={setNextOrderStatus}
-                      />
-                    </View>
+                <Row style={{ alignItems: "flex-end" }}>
+                  <View style={{ flex: 1, minWidth: 170 }}>
+                    <OrderStatusSelect
+                      label="Fase do pedido"
+                      value={nextOrderStatus || order.status}
+                      options={orderStageOptions}
+                      disabled={busy}
+                      onChange={setNextOrderStatus}
+                    />
+                  </View>
+                  {followingStage && (
                     <Button
-                      disabled={
-                        busy ||
-                        !nextOrderStatus ||
-                        nextOrderStatus === order.status
-                      }
+                      disabled={busy || !canSaveOrderStage}
                       danger={nextOrderStatus === "cancelled"}
                       onPress={() => orderStatus(nextOrderStatus)}
                     >
                       Salvar fase
                     </Button>
-                  </Row>
-                )}
+                  )}
+                </Row>
+                {!followingStage ? (
+                  <Txt muted size={12}>
+                    Pedido encerrado. As fases estão disponíveis para consulta.
+                  </Txt>
+                ) : nextOrderStatus &&
+                  nextOrderStatus !== order.status &&
+                  !canSaveOrderStage ? (
+                  <Txt muted size={12}>
+                    A partir de {states[order.status]}, você pode avançar para{" "}
+                    {states[followingStage]} ou cancelar o pedido.
+                  </Txt>
+                ) : null}
                 <Txt muted size={12}>
                   Ao cancelar, apenas os itens marcados serão devolvidos ao
                   estoque.
