@@ -29,6 +29,8 @@ import { maskCpf } from "../domain/dining";
 import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
 import { InventoryPanel } from "../ui/Inventory";
+import { Reports } from "../ui/Reports";
+import { DashboardIcon, type DashboardTab } from "../ui/DashboardIcon";
 import { Categories } from "../ui/Categories";
 import { OpeningHoursFields } from "../ui/OpeningHoursFields";
 import { AddressFields } from "../ui/AddressFields";
@@ -143,9 +145,10 @@ export default function Dashboard() {
     membership?.role === "owner" ||
     membership?.permissions?.includes("catalogue");
   const currentPlan = plans.find((p) => p.id === org?.plan_id);
-  const nav = [
+  const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
     ["products", t.products],
+    ["inventory", "Inventário"],
     ["categories", "Categorias"],
     ["reports", "Relatórios"],
     ["orders", t.orders],
@@ -153,9 +156,9 @@ export default function Dashboard() {
     ["team", t.team],
     ["billing", t.billing],
     ["account", t.account],
-    ["support", legalCopy[lang].support + " ↗"],
-    ...(admin ? [["admin", "Admin INNEXA"]] : []),
+    ["support", legalCopy[lang].support],
   ];
+  if (admin) nav.push(["admin", "Admin INNEXA"]);
   async function load(preferred?: string) {
     if (!configured) {
       setLoading(false);
@@ -638,6 +641,7 @@ export default function Dashboard() {
               <Pressable
                 key={id}
                 accessibilityRole="button"
+                accessibilityState={{ selected: tab === id }}
                 onPress={() => {
                   if (id === "support") {
                     void Linking.openURL(`https://wa.me/${SUPPORT_PHONE}`);
@@ -650,11 +654,19 @@ export default function Dashboard() {
                   setNotice("");
                 }}
                 style={{
-                  padding: 13,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 9,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
                   borderRadius: 10,
                   backgroundColor: tab === id ? c.light : "transparent",
                 }}
               >
+                <DashboardIcon
+                  tab={id}
+                  color={tab === id ? c.primary : c.muted}
+                />
                 <Txt
                   bold={tab === id}
                   style={{ color: tab === id ? c.primary : c.muted }}
@@ -807,10 +819,12 @@ export default function Dashboard() {
           />
         )}
         {tab === "reports" && (
+          <Reports key={shop} store={shop} currency={selected?.currency} />
+        )}
+        {tab === "inventory" && (
           <InventoryPanel
             key={shop}
             store={shop}
-            currency={selected?.currency}
             onAdjusted={() => {
               void load(shop);
             }}
@@ -1065,7 +1079,7 @@ export default function Dashboard() {
                     {store.published && !store.blocked && (
                       <Button
                         secondary
-                        onPress={() => router.push("/s/" + store.slug)}
+                        onPress={() => router.push(`/s/${store.slug}`)}
                       >
                         Ver vitrine ↗
                       </Button>

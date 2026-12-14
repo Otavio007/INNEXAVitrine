@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { rpc } from "../lib/supabase";
 import { Button, Card, Field, Notice, Row, Txt } from "./theme";
-import { Reports } from "./Reports";
 
 type Variant = {
   id: string;
@@ -314,15 +313,12 @@ function Sales({ store, refresh }: { store: string; refresh: number }) {
 
 export function InventoryPanel({
   store,
-  currency,
   onAdjusted,
 }: {
   store: string;
-  currency?: string;
   onAdjusted: () => void;
 }) {
   const [summary, setSummary] = useState<InventoryData | null>(null);
-  const [page, setPage] = useState<"inventory" | "reports">("inventory");
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -418,11 +414,7 @@ export function InventoryPanel({
       </View>
     );
   if (!summary.can_view && !summary.can_report)
-    return (
-      <Txt muted>
-        Inventário e relatórios exigem permissão e plano compatível.
-      </Txt>
-    );
+    return <Txt muted>O inventário exige permissão e plano compatível.</Txt>;
 
   const term = search.trim().toLocaleLowerCase();
   const low = (stock: number | null, threshold: number) =>
@@ -440,108 +432,81 @@ export function InventoryPanel({
 
   return (
     <>
-      <Row>
-        <Button
-          secondary={page !== "inventory"}
-          onPress={() => setPage("inventory")}
-        >
-          Inventário
-        </Button>
-        {summary.can_report && (
-          <Button
-            secondary={page !== "reports"}
-            onPress={() => setPage("reports")}
-          >
-            Relatórios
-          </Button>
-        )}
-      </Row>
-      {page === "reports" && summary.can_report ? (
-        <Reports store={store} currency={currency} />
-      ) : (
-        <>
-          {summary.can_view && (
-            <Card>
-              <Row style={{ justifyContent: "space-between" }}>
-                <Txt bold size={19}>
-                  Estoque da loja
-                </Txt>
-                <Button
-                  secondary
-                  disabled={busy}
-                  onPress={() => setRefresh((value) => value + 1)}
-                >
-                  {busy ? "Atualizando…" : "Atualizar"}
-                </Button>
-              </Row>
-              <Row>
-                <Field
-                  label="Buscar produto, variação ou SKU"
-                  value={search}
-                  onChangeText={setSearch}
-                />
-                <Button
-                  secondary={!onlyLow}
-                  onPress={() => setOnlyLow(!onlyLow)}
-                >
-                  Estoque baixo
-                </Button>
-              </Row>
-              <Notice message={status} />
-              {products.map((p) => {
-                const open = expanded.includes(p.id);
-                const alerts = lowCount(p);
-                return (
-                  <View key={p.id} style={{ gap: 8, paddingVertical: 5 }}>
-                    <Row style={{ justifyContent: "space-between" }}>
-                      <View style={{ flex: 1, minWidth: 130 }}>
-                        <Txt bold>{p.name}</Txt>
-                        <Txt muted size={12}>
-                          {p.variants.length && p.stock_mode !== "untracked"
-                            ? p.variants.length +
-                              " variações" +
-                              (alerts
-                                ? " · " +
-                                  alerts +
-                                  " com estoque baixo ou esgotadas"
-                                : "")
-                            : balanceLabel(p, p.stock)}
-                        </Txt>
-                      </View>
-                      {!!p.variants.length && (
-                        <Button
-                          secondary
-                          onPress={() =>
-                            setExpanded((old) =>
-                              open
-                                ? old.filter((id) => id !== p.id)
-                                : [...old, p.id],
-                            )
-                          }
-                        >
-                          {open ? "Recolher" : "Ver variações"}
-                        </Button>
-                      )}
-                    </Row>
-                    {summary.can_adjust && renderActions(p)}
-                    {open &&
-                      p.variants.map((v) => (
-                        <View key={v.id} style={{ gap: 6, paddingLeft: 14 }}>
-                          <Txt bold size={14}>
-                            {v.name} · {balanceLabel(p, v.stock)}
-                          </Txt>
-                          {summary.can_adjust && renderActions(p, v)}
-                        </View>
-                      ))}
+      {summary.can_view && (
+        <Card>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold size={19}>
+              Estoque da loja
+            </Txt>
+            <Button
+              secondary
+              disabled={busy}
+              onPress={() => setRefresh((value) => value + 1)}
+            >
+              {busy ? "Atualizando…" : "Atualizar"}
+            </Button>
+          </Row>
+          <Row>
+            <Field
+              label="Buscar produto, variação ou SKU"
+              value={search}
+              onChangeText={setSearch}
+            />
+            <Button secondary={!onlyLow} onPress={() => setOnlyLow(!onlyLow)}>
+              Estoque baixo
+            </Button>
+          </Row>
+          <Notice message={status} />
+          {products.map((p) => {
+            const open = expanded.includes(p.id);
+            const alerts = lowCount(p);
+            return (
+              <View key={p.id} style={{ gap: 8, paddingVertical: 5 }}>
+                <Row style={{ justifyContent: "space-between" }}>
+                  <View style={{ flex: 1, minWidth: 130 }}>
+                    <Txt bold>{p.name}</Txt>
+                    <Txt muted size={12}>
+                      {p.variants.length && p.stock_mode !== "untracked"
+                        ? p.variants.length +
+                          " variações" +
+                          (alerts
+                            ? " · " + alerts + " com estoque baixo ou esgotadas"
+                            : "")
+                        : balanceLabel(p, p.stock)}
+                    </Txt>
                   </View>
-                );
-              })}
-              {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
-            </Card>
-          )}
-          {summary.can_report && <Sales store={store} refresh={refresh} />}
-        </>
+                  {!!p.variants.length && (
+                    <Button
+                      secondary
+                      onPress={() =>
+                        setExpanded((old) =>
+                          open
+                            ? old.filter((id) => id !== p.id)
+                            : [...old, p.id],
+                        )
+                      }
+                    >
+                      {open ? "Recolher" : "Ver variações"}
+                    </Button>
+                  )}
+                </Row>
+                {summary.can_adjust && renderActions(p)}
+                {open &&
+                  p.variants.map((v) => (
+                    <View key={v.id} style={{ gap: 6, paddingLeft: 14 }}>
+                      <Txt bold size={14}>
+                        {v.name} · {balanceLabel(p, v.stock)}
+                      </Txt>
+                      {summary.can_adjust && renderActions(p, v)}
+                    </View>
+                  ))}
+              </View>
+            );
+          })}
+          {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
+        </Card>
       )}
+      {summary.can_report && <Sales store={store} refresh={refresh} />}
     </>
   );
 }
