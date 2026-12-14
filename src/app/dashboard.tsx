@@ -28,7 +28,7 @@ import { money } from "../domain/commerce";
 import { maskCpf } from "../domain/dining";
 import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
-import { Reports } from "../ui/Reports";
+import { InventoryPanel } from "../ui/Inventory";
 import { Categories } from "../ui/Categories";
 import { OpeningHoursFields } from "../ui/OpeningHoursFields";
 import { AddressFields } from "../ui/AddressFields";
@@ -807,7 +807,14 @@ export default function Dashboard() {
           />
         )}
         {tab === "reports" && (
-          <Reports store={shop} currency={selected?.currency} />
+          <InventoryPanel
+            key={shop}
+            store={shop}
+            currency={selected?.currency}
+            onAdjusted={() => {
+              void load(shop);
+            }}
+          />
         )}
         {tab === "products" && (
           <>
@@ -856,7 +863,20 @@ export default function Dashboard() {
                             {sp.published ? "Publicado" : "Oculto"} ·{" "}
                             {sp.stock_mode === "untracked"
                               ? "Sem controle de estoque"
-                              : `Estoque: ${sp.stock}`}
+                              : p.product_variants?.length
+                                ? p.product_variants
+                                    .map((v: any) => {
+                                      const balance = sp.store_variants?.find(
+                                        (sv: any) => sv.variant_id === v.id,
+                                      )?.stock;
+                                      return (
+                                        v.name +
+                                        ": " +
+                                        (balance ?? "não vinculada")
+                                      );
+                                    })
+                                    .join(" · ")
+                                : `Estoque: ${sp.stock}`}
                           </Txt>
                         )}
                       </View>
@@ -1723,6 +1743,12 @@ export default function Dashboard() {
           organization={org.id}
           store={shop}
           product={editor}
+          canAdjustStock={Boolean(
+            admin ||
+            membership?.role === "owner" ||
+            (membership?.permissions?.includes("stock") &&
+              membership?.store_ids?.includes(shop)),
+          )}
           currency={selected?.currency}
           onClose={() => setEditor(undefined)}
           onSaved={(warning) => {

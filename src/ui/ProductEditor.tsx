@@ -10,6 +10,7 @@ export function ProductEditor({
   store,
   product,
   currency = "BRL",
+  canAdjustStock,
   onClose,
   onSaved,
 }: {
@@ -17,6 +18,7 @@ export function ProductEditor({
   store: string;
   product: Data | null;
   currency?: string;
+  canAdjustStock: boolean;
   onClose: () => void;
   onSaved: (warning?: string) => void;
 }) {
@@ -40,6 +42,7 @@ export function ProductEditor({
   const [published, setPublished] = useState(sp?.published ?? true);
   const [featured, setFeatured] = useState(sp?.featured ?? false);
   const [stockMode, setStockMode] = useState(sp?.stock_mode ?? "untracked");
+  const [lowStock, setLowStock] = useState(String(sp?.low_stock ?? 3));
   const [delta, setDelta] = useState("");
   const [stockReason, setStockReason] = useState("");
   const [photos, setPhotos] = useState<
@@ -50,6 +53,8 @@ export function ProductEditor({
       id: v.id,
       name: v.name,
       sku: v.sku,
+      stock: sp?.store_variants?.find((sv: Data) => sv.variant_id === v.id)
+        ?.stock,
       available:
         sp?.store_variants?.find((sv: Data) => sv.variant_id === v.id)
           ?.available ?? true,
@@ -191,7 +196,18 @@ export function ProductEditor({
           published,
           featured,
           stock_mode: stockMode,
-          variants,
+          ...(canAdjustStock &&
+          stockMode !== "untracked" &&
+          lowStock !== String(sp?.low_stock ?? 3)
+            ? { low_stock: lowStock.trim() }
+            : {}),
+          stock_delta:
+            stockMode !== "untracked" && !variants.length ? delta : "",
+          stock_reason: stockReason,
+          variants: variants.map(({ stock, ...variant }) => ({
+            ...variant,
+            delta: stockMode === "untracked" ? "" : variant.delta,
+          })),
           removed_group_ids: removedGroups,
           image_order: existingImages.map((image) => image.id),
           clear_tiers: clearTiers,
@@ -211,22 +227,6 @@ export function ProductEditor({
         },
       });
       written = true;
-      stage = "estoque";
-      if (delta && Number(delta) !== 0) {
-        const { data: saved, error } = await db()
-          .from("store_products")
-          .select("id")
-          .eq("store_id", store)
-          .eq("product_id", id)
-          .single();
-        if (error) throw error;
-        await rpc("adjust_stock", {
-          shop_product: saved!.id,
-          variant: null,
-          delta: Number(delta),
-          reason_text: stockReason,
-        });
-      }
       stage = "fotos";
       const { data: session } = await db().auth.getSession();
       for (const image of photos) {
@@ -461,25 +461,40 @@ export function ProductEditor({
               </Button>
             ))}
           </Row>
-          {stockMode !== "untracked" && (
+          {stockMode !== "untracked" && canAdjustStock && (
+            <Field
+              label={
+                variants.length
+                  ? "Limite de estoque baixo para cada variação"
+                  : "Limite de estoque baixo"
+              }
+              value={lowStock}
+              onChangeText={setLowStock}
+              keyboardType="numeric"
+            />
+          )}
+          {stockMode !== "untracked" && !variants.length && (
             <>
               <Txt muted>
                 Saldo atual: {sp?.stock ?? 0}. Use um movimento para registrar
                 entrada ou saída.
               </Txt>
-              <Row>
-                <Field
-                  label="Movimento (+ entrada / − saída)"
-                  value={delta}
-                  onChangeText={setDelta}
-                  keyboardType="numbers-and-punctuation"
-                />
-                <Field
-                  label="Motivo"
-                  value={stockReason}
-                  onChangeText={setStockReason}
-                />
-              </Row>
+              {canAdjustStock && (
+                <Row>
+                  <Field
+                    label="Movimento (+ entrada / − saída)"
+                    value={delta}
+                    onChangeText={setDelta}
+                    keyboardType="numbers-and-punctuation"
+                  />
+                  <Field
+                    label="Motivo"
+                    value={stockReason}
+                    onChangeText={setStockReason}
+                    maxLength={500}
+                  />
+                </Row>
+              )}
             </>
           )}
           <Txt size={21} bold>
@@ -509,12 +524,31 @@ export function ProductEditor({
                   value={v.price ?? ""}
                   onChangeText={(s) => updateVariant(i, "price", s)}
                 />
-                <Field
-                  label="Movimento de estoque"
-                  value={v.delta ?? ""}
-                  onChangeText={(s) => updateVariant(i, "delta", s)}
-                />
               </Row>
+              {stockMode !== "untracked" && (
+                <>
+                  <Txt muted>
+                    Saldo atual: {v.stock ?? "Ainda sem saldo nesta loja"}
+                  </Txt>
+                  {canAdjustStock && (
+                    <Row>
+                      <Field
+                        label="Movimento (+ entrada / - saída)"
+                        value={v.delta ?? ""}
+                        onChangeText={(s) => updateVariant(i, "delta", s)}
+                      />
+                      <Field
+                        label="Motivo"
+                        value={v.stock_reason ?? ""}
+                        onChangeText={(s) =>
+                          updateVariant(i, "stock_reason", s)
+                        }
+                        maxLength={500}
+                      />
+                    </Row>
+                  )}
+                </>
+              )}
               <Button
                 secondary={v.available !== false}
                 onPress={() =>

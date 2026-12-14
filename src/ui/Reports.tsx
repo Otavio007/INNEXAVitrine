@@ -8,7 +8,13 @@ type Report = {
   requests: number;
   confirmed: number;
   top_products: { name: string; views: number }[];
-  low_stock: { name: string; stock: number; low_stock: number }[];
+  low_stock: {
+    id: string;
+    name: string;
+    variant_name: string | null;
+    stock: number;
+    low_stock: number;
+  }[];
   advanced: null | {
     completed_value_cents: number;
     by_status: Record<string, number> | null;
@@ -87,12 +93,12 @@ export function Reports({
               Alertas de estoque
             </Txt>
             {report.low_stock.length ? (
-              report.low_stock.map((p, i) => (
-                <Row
-                  key={`${p.name}-${i}`}
-                  style={{ justifyContent: "space-between" }}
-                >
-                  <Txt>{p.name}</Txt>
+              report.low_stock.map((p) => (
+                <Row key={p.id} style={{ justifyContent: "space-between" }}>
+                  <Txt>
+                    {p.name}
+                    {p.variant_name ? " · " + p.variant_name : ""}
+                  </Txt>
                   <Txt bold>
                     {p.stock} / alerta {p.low_stock}
                   </Txt>
