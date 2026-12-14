@@ -20,12 +20,40 @@ type Report = {
     by_status: Record<string, number> | null;
   };
 };
+type OverviewMetric = readonly [label: string, value: number];
+
+export function OverviewMetrics({
+  metrics,
+}: {
+  metrics: readonly OverviewMetric[];
+}) {
+  return (
+    <Row style={{ alignItems: "stretch", gap: 8 }}>
+      {metrics.map(([label, value]) => (
+        <Card
+          key={label}
+          style={{ flex: 1, minWidth: 135, padding: 12, gap: 4 }}
+        >
+          <Txt muted size={12}>
+            {label}
+          </Txt>
+          <Txt size={27} bold>
+            {value}
+          </Txt>
+        </Card>
+      ))}
+    </Row>
+  );
+}
+
 export function Reports({
   store,
   currency = "BRL",
+  metrics,
 }: {
   store: string;
   currency?: string;
+  metrics: readonly OverviewMetric[];
 }) {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -47,32 +75,26 @@ export function Reports({
   }, [store]);
   return (
     <>
-      <Row style={{ justifyContent: "space-between" }}>
-        <Txt muted>
-          Dados acumulados desta loja. Visualizações são acessos, não pessoas
-          únicas.
-        </Txt>
+      <OverviewMetrics
+        metrics={
+          report
+            ? [
+                ...metrics,
+                ["Acessos à vitrine", report.views],
+                ["Total de solicitações", report.requests],
+                ["Pedidos confirmados", report.confirmed],
+              ]
+            : metrics
+        }
+      />
+      <Row style={{ justifyContent: "flex-end" }}>
         <Button secondary disabled={loading} onPress={load}>
-          {loading ? "Carregando…" : "Atualizar"}
+          {loading ? "Atualizando…" : "Atualizar indicadores"}
         </Button>
       </Row>
       <Notice message={error} error />
       {report && (
         <>
-          <Row style={{ alignItems: "stretch" }}>
-            {[
-              ["Visualizações da vitrine", report.views],
-              ["Solicitações iniciadas", report.requests],
-              ["Pedidos confirmados", report.confirmed],
-            ].map(([label, value]) => (
-              <Card key={label} style={{ flex: 1, minWidth: 190 }}>
-                <Txt muted>{label}</Txt>
-                <Txt size={32} bold>
-                  {value}
-                </Txt>
-              </Card>
-            ))}
-          </Row>
           <Card>
             <Txt bold size={22}>
               Produtos mais visualizados
@@ -118,7 +140,7 @@ export function Reports({
           {report.advanced && (
             <Card>
               <Txt bold size={22}>
-                Relatório Business
+                Desempenho dos pedidos
               </Txt>
               <Txt muted>
                 Valor registrado em pedidos concluídos com preço definido. Não

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { rpc } from "../lib/supabase";
 import { Button, Card, Field, Notice, Row, Txt } from "./theme";
+import { StockQuantityInput, TableIcon, TableRow } from "./CompactTable";
 
 type Variant = {
   id: string;
@@ -316,6 +317,7 @@ type StockRow = {
   product: string;
   variant: string | null;
   label: string;
+  productName: string;
   stock: number;
 };
 
@@ -345,7 +347,8 @@ function BulkStock({
                   key: p.id + ":" + v.id,
                   product: p.id,
                   variant: v.id,
-                  label: p.name + " · " + v.name,
+                  label: v.name,
+                  productName: p.name,
                   stock: v.stock,
                 },
               ]
@@ -358,6 +361,7 @@ function BulkStock({
               product: p.id,
               variant: null,
               label: p.name,
+              productName: p.name,
               stock: p.stock,
             },
           ]
@@ -375,7 +379,7 @@ function BulkStock({
       edited.some((row) => {
         const value = changes[row.key];
         return (
-          !/^-?d+$/.test(value) ||
+          !/^-?[0-9]+$/.test(value) ||
           Number(value) < -2147483648 ||
           Number(value) > 2147483647
         );
@@ -418,31 +422,61 @@ function BulkStock({
         value={search}
         onChangeText={setSearch}
       />
-      {rows
-        .filter((row) => row.label.toLocaleLowerCase().includes(term))
-        .map((row) => (
-          <Row
-            key={row.key}
-            style={{ alignItems: "center", justifyContent: "space-between" }}
-          >
-            <View style={{ flex: 2, minWidth: 140 }}>
-              <Txt bold>{row.label}</Txt>
-              <Txt muted size={12}>
-                Saldo atual: {row.stock}
-              </Txt>
-            </View>
-            <Field
-              label={"Novo saldo · " + row.label}
-              value={changes[row.key] ?? String(row.stock)}
-              keyboardType="numbers-and-punctuation"
-              editable={!busy}
-              onChangeText={(value) =>
-                setChanges((old) => ({ ...old, [row.key]: value }))
-              }
-            />
-          </Row>
-        ))}
-      {!rows.length && <Txt muted>Nenhum produto com controle de estoque.</Txt>}
+      <View>
+        <TableRow heading>
+          <Txt bold size={12} style={{ flex: 1 }}>
+            Produto / variação
+          </Txt>
+          <Txt bold size={12} style={{ width: 45, textAlign: "right" }}>
+            Atual
+          </Txt>
+          <Txt bold size={12} style={{ width: 72, textAlign: "right" }}>
+            Novo saldo
+          </Txt>
+        </TableRow>
+        {rows
+          .filter((row) =>
+            (row.productName + " " + row.label)
+              .toLocaleLowerCase()
+              .includes(term),
+          )
+          .map((row, index, visibleRows) => (
+            <React.Fragment key={row.key}>
+              {row.variant &&
+                visibleRows[index - 1]?.product !== row.product && (
+                  <TableRow heading>
+                    <Txt bold size={13}>
+                      {row.productName}
+                    </Txt>
+                  </TableRow>
+                )}
+              <TableRow style={row.variant ? { paddingLeft: 20 } : undefined}>
+                <Txt size={13} style={{ flex: 1, minWidth: 0 }}>
+                  {row.label}
+                </Txt>
+                <Txt muted size={12} style={{ width: 45, textAlign: "right" }}>
+                  {row.stock}
+                </Txt>
+                <StockQuantityInput
+                  accessibilityLabel={
+                    "Novo saldo de " +
+                    row.productName +
+                    (row.variant ? " · " + row.label : "")
+                  }
+                  value={changes[row.key] ?? String(row.stock)}
+                  editable={!busy}
+                  onChangeText={(value) => {
+                    if (/^-?[0-9]*$/.test(value))
+                      setChanges((old) => ({ ...old, [row.key]: value }));
+                  }}
+                />
+              </TableRow>
+            </React.Fragment>
+          ))}
+      </View>
+      {!rows.some((row) =>
+        (row.productName + " " + row.label).toLocaleLowerCase().includes(term),
+      ) && <Txt muted>Nenhum item de estoque encontrado.</Txt>}
       <Field
         label="Motivo dos ajustes"
         value={reason}
@@ -513,51 +547,129 @@ export function InventoryPanel({
     };
   }, [store, refresh]);
 
-  function renderActions(product: Product, variant?: Variant) {
+  function renderStockRow(product: Product, variant?: Variant) {
     const target = { product, variant };
-    const showAdjust =
-      product.stock_mode !== "untracked" &&
-      (variant ? variant.linked : !product.variants.length);
-    const open =
+    const expandedProduct = expanded.includes(product.id);
+    const group = !variant && product.variants.length > 0;
+    const canAdjust =
+      product.stock_mode !== "untracked" && (variant ? variant.linked : !group);
+    const isActive =
       action?.target.product.id === product.id &&
       action.target.variant?.id === variant?.id;
+    const lowVariants = product.variants.filter(
+      (item) => item.stock !== null && item.stock <= product.low_stock,
+    ).length;
+    const title = variant?.name ?? product.name;
+    const accessibleTitle = variant
+      ? product.name + " · " + variant.name
+      : product.name;
+    const balance =
+      group && product.stock_mode !== "untracked"
+        ? product.variants.length +
+          (product.variants.length === 1 ? " variação" : " variações")
+        : balanceLabel(product, variant ? variant.stock : product.stock);
+
+    function toggleAction(type: "adjust" | "history") {
+      setStatus("");
+      setAction(isActive && action?.type === type ? null : { type, target });
+    }
+
     return (
-      <View style={{ gap: 8 }}>
-        <Row>
-          {showAdjust && (
-            <Button
-              secondary
-              disabled={busy}
-              onPress={() => {
-                setStatus("");
-                setAction({ type: "adjust", target });
+      <React.Fragment key={variant?.id ?? product.id}>
+        <TableRow style={variant ? { paddingLeft: 35 } : undefined}>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            {group ? (
+              <TableIcon
+                icon={expandedProduct ? "collapse" : "expand"}
+                label={
+                  (expandedProduct ? "Recolher " : "Expandir ") + product.name
+                }
+                expanded={expandedProduct}
+                onPress={() =>
+                  setExpanded((old) =>
+                    expandedProduct
+                      ? old.filter((id) => id !== product.id)
+                      : [...old, product.id],
+                  )
+                }
+              />
+            ) : !variant ? (
+              <View style={{ width: 34 }} />
+            ) : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt size={13} bold={!variant}>
+                {title}
+              </Txt>
+              {!!(variant?.sku ?? product.sku) && (
+                <Txt muted size={11}>
+                  {variant?.sku ?? product.sku}
+                </Txt>
+              )}
+            </View>
+          </View>
+          <View style={{ width: 87 }}>
+            <Txt size={12}>{balance}</Txt>
+            {group && product.stock_mode !== "untracked" && lowVariants > 0 && (
+              <Txt size={11} muted>
+                {lowVariants} em alerta
+              </Txt>
+            )}
+          </View>
+          {summary?.can_adjust && (
+            <View
+              style={{
+                width: 68,
+                flexDirection: "row",
+                justifyContent: "flex-end",
               }}
             >
-              Ajustar
-            </Button>
+              {canAdjust && (
+                <TableIcon
+                  icon="edit"
+                  label={"Ajustar estoque de " + accessibleTitle}
+                  disabled={busy}
+                  onPress={() => toggleAction("adjust")}
+                />
+              )}
+              <TableIcon
+                icon="history"
+                label={"Histórico de " + accessibleTitle}
+                onPress={() => toggleAction("history")}
+              />
+            </View>
           )}
-          <Button
-            secondary
-            onPress={() => setAction({ type: "history", target })}
-          >
-            Histórico
-          </Button>
-        </Row>
-        {open && action?.type === "adjust" && (
-          <Adjustment
-            target={target}
-            close={() => setAction(null)}
-            refresh={() => {
-              setStatus("Ajuste registrado.");
-              setRefresh((value) => value + 1);
-              onAdjusted();
-            }}
-          />
+        </TableRow>
+        {isActive && (
+          <View style={{ paddingVertical: 8, paddingHorizontal: 9 }}>
+            {action?.type === "adjust" && (
+              <Adjustment
+                target={target}
+                close={() => setAction(null)}
+                refresh={() => {
+                  setStatus("Ajuste registrado.");
+                  setRefresh((value) => value + 1);
+                  onAdjusted();
+                }}
+              />
+            )}
+            {action?.type === "history" && (
+              <History
+                key={variant?.id ?? product.id}
+                target={target}
+                close={() => setAction(null)}
+              />
+            )}
+          </View>
         )}
-        {open && action?.type === "history" && (
-          <History target={target} close={() => setAction(null)} />
-        )}
-      </View>
+      </React.Fragment>
     );
   }
 
@@ -660,54 +772,32 @@ export function InventoryPanel({
                 />
               </Row>
               <Notice message={status} />
-              {products.map((p) => {
-                const open = expanded.includes(p.id);
-                const alerts = lowCount(p);
-                return (
-                  <View key={p.id} style={{ gap: 8, paddingVertical: 5 }}>
-                    <Row style={{ justifyContent: "space-between" }}>
-                      <View style={{ flex: 1, minWidth: 130 }}>
-                        <Txt bold>{p.name}</Txt>
-                        <Txt muted size={12}>
-                          {p.variants.length && p.stock_mode !== "untracked"
-                            ? p.variants.length +
-                              " variações" +
-                              (alerts
-                                ? " · " +
-                                  alerts +
-                                  " com estoque baixo ou esgotadas"
-                                : "")
-                            : balanceLabel(p, p.stock)}
-                        </Txt>
-                      </View>
-                      {!!p.variants.length && (
-                        <Button
-                          secondary
-                          onPress={() =>
-                            setExpanded((old) =>
-                              open
-                                ? old.filter((id) => id !== p.id)
-                                : [...old, p.id],
-                            )
-                          }
-                        >
-                          {open ? "Recolher" : "Ver variações"}
-                        </Button>
-                      )}
-                    </Row>
-                    {summary.can_adjust && renderActions(p)}
-                    {open &&
-                      p.variants.map((v) => (
-                        <View key={v.id} style={{ gap: 6, paddingLeft: 14 }}>
-                          <Txt bold size={14}>
-                            {v.name} · {balanceLabel(p, v.stock)}
-                          </Txt>
-                          {summary.can_adjust && renderActions(p, v)}
-                        </View>
-                      ))}
-                  </View>
-                );
-              })}
+              <View>
+                <TableRow heading>
+                  <Txt bold size={12} style={{ flex: 1 }}>
+                    Produto
+                  </Txt>
+                  <Txt bold size={12} style={{ width: 87 }}>
+                    Saldo
+                  </Txt>
+                  {summary.can_adjust && (
+                    <Txt
+                      bold
+                      size={12}
+                      style={{ width: 68, textAlign: "right" }}
+                    >
+                      Ações
+                    </Txt>
+                  )}
+                </TableRow>
+                {products.map((p) => (
+                  <React.Fragment key={p.id}>
+                    {renderStockRow(p)}
+                    {expanded.includes(p.id) &&
+                      p.variants.map((v) => renderStockRow(p, v))}
+                  </React.Fragment>
+                ))}
+              </View>
               {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
             </>
           )}

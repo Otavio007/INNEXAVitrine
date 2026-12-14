@@ -31,7 +31,8 @@ import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
 import { InventoryPanel, Sales } from "../ui/Inventory";
 import { OrderStatusSelect } from "../ui/OrderStatusSelect";
-import { Reports } from "../ui/Reports";
+import { OverviewMetrics, Reports } from "../ui/Reports";
+import { TableIcon, TableRow } from "../ui/CompactTable";
 import {
   PlanAccessContext,
   hasPlanFeature,
@@ -677,6 +678,22 @@ export default function Dashboard() {
       </Txt>
     </Pressable>
   );
+  const canViewOverviewStats =
+    canAccessReports &&
+    (!currentPlan?.plan_features ||
+      hasPlanFeature(currentPlan as DashboardPlan, "statistics"));
+  const overviewMetrics = [
+    [t.products, products.length],
+    [
+      "Disponíveis nesta loja",
+      products.filter((p) =>
+        p.store_products.some(
+          (sp: RecordData) =>
+            sp.store_id === shop && sp.available && sp.published,
+        ),
+      ).length,
+    ],
+  ] as const;
   const dashboard = (
     <View
       style={{
@@ -769,65 +786,28 @@ export default function Dashboard() {
         <Notice message={notice} />
         {tab === "overview" && (
           <>
-            <Row style={{ alignItems: "stretch" }}>
-              {[
-                [t.products, String(products.length)],
-                [
-                  "Disponíveis",
-                  String(
-                    products.filter((p) =>
-                      p.store_products.some(
-                        (sp: any) =>
-                          sp.store_id === shop && sp.available && sp.published,
-                      ),
-                    ).length,
-                  ),
-                ],
-                [
-                  "Solicitações iniciadas",
-                  String(orders.filter((o) => o.status === "initiated").length),
-                ],
-                [
-                  "Pedidos confirmados",
-                  String(
-                    orders.filter((o) =>
-                      ["confirmed", "preparing", "ready", "completed"].includes(
-                        o.status,
-                      ),
-                    ).length,
-                  ),
-                ],
-              ].map(([label, value]) => (
-                <Card key={label} style={{ flex: 1, minWidth: 180 }}>
-                  <Txt muted>{label}</Txt>
-                  <Txt size={35} bold>
-                    {value}
-                  </Txt>
-                </Card>
-              ))}
-            </Row>
-            <Card>
-              <Txt size={22} bold>
-                Seu próximo passo
-              </Txt>
-              <Txt muted>
-                Cadastre seus produtos, confira a vitrine e compartilhe o link.
-                Solicitações iniciadas não representam vendas.
-              </Txt>
-              <Row>
-                <Button
-                  onPress={() => {
-                    setTab("products");
-                    setEditor(null);
-                  }}
-                >
-                  {t.newProduct} ＋
-                </Button>
-                <Button secondary onPress={() => setTab("stores")}>
-                  Personalizar loja
-                </Button>
-              </Row>
-            </Card>
+            {canViewOverviewStats ? (
+              <Reports
+                key={shop}
+                store={shop}
+                currency={selected?.currency}
+                metrics={overviewMetrics}
+              />
+            ) : (
+              <>
+                <OverviewMetrics metrics={overviewMetrics} />
+                {canAccessReports && (
+                  <Notice
+                    message=""
+                    error
+                    requirement={{ feature: "statistics" }}
+                  />
+                )}
+              </>
+            )}
+            {canViewOverviewStats && (
+              <Sales key={shop + "-sales"} store={shop} refresh={0} />
+            )}
             <Card>
               <Txt bold>Solicitações recentes</Txt>
               {orders.slice(0, 5).map((o) => (
@@ -852,31 +832,19 @@ export default function Dashboard() {
                 <Txt muted>Suas solicitações aparecerão aqui.</Txt>
               )}
             </Card>
-            {!canAccessReports ? (
-              <Notice
-                message="Você não tem permissão para visualizar os relatórios desta loja."
-                error
-              />
-            ) : currentPlan?.plan_features &&
-              !hasPlanFeature(currentPlan as DashboardPlan, "statistics") ? (
-              <Notice
-                message=""
-                error
-                requirement={{ feature: "statistics" }}
-              />
-            ) : (
-              <>
-                <Txt bold size={22}>
-                  Relatórios
-                </Txt>
-                <Reports
-                  key={shop}
-                  store={shop}
-                  currency={selected?.currency}
-                />
-                <Sales key={shop + "-sales"} store={shop} refresh={0} />
-              </>
-            )}
+            <Row>
+              <Button
+                onPress={() => {
+                  setTab("products");
+                  setEditor(null);
+                }}
+              >
+                {t.newProduct} +
+              </Button>
+              <Button secondary onPress={() => setTab("stores")}>
+                Personalizar loja
+              </Button>
+            </Row>
           </>
         )}
         {tab === "categories" && (
@@ -910,63 +878,87 @@ export default function Dashboard() {
               value={productSearch}
               onChangeText={setProductSearch}
             />
-            {products
-              .filter((p) =>
-                `${p.name} ${p.sku} ${p.categories?.name ?? ""}`
-                  .toLocaleLowerCase()
-                  .includes(productSearch.trim().toLocaleLowerCase()),
-              )
-              .map((p) => {
-                const sp = p.store_products.find(
-                  (s: any) => s.store_id === shop,
-                );
-                return (
-                  <Card key={p.id}>
-                    <Row style={{ justifyContent: "space-between" }}>
-                      <View style={{ flex: 1, gap: 5 }}>
-                        <Txt size={19} bold>
+            <View>
+              <TableRow heading>
+                <Txt bold size={12} style={{ flex: 1 }}>
+                  Produto
+                </Txt>
+                <Txt
+                  bold
+                  size={12}
+                  style={{ width: compact ? 85 : 130, textAlign: "right" }}
+                >
+                  Preço
+                </Txt>
+                <Txt bold size={12} style={{ width: 34, textAlign: "right" }}>
+                  Editar
+                </Txt>
+              </TableRow>
+              {products
+                .filter((p) =>
+                  (p.name + " " + p.sku + " " + (p.categories?.name ?? ""))
+                    .toLocaleLowerCase()
+                    .includes(productSearch.trim().toLocaleLowerCase()),
+                )
+                .map((p) => {
+                  const sp = p.store_products.find(
+                    (entry: RecordData) => entry.store_id === shop,
+                  );
+                  const stockSummary =
+                    sp &&
+                    (sp.stock_mode === "untracked"
+                      ? "Sem controle"
+                      : p.product_variants?.length
+                        ? p.product_variants.length +
+                          (p.product_variants.length === 1
+                            ? " variação"
+                            : " variações")
+                        : "Saldo: " + sp.stock);
+                  return (
+                    <TableRow key={p.id}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Txt bold size={13}>
                           {p.name}
                         </Txt>
-                        <Txt muted>
-                          {p.categories?.name || "Sem categoria"} ·{" "}
-                          {sp
-                            ? sp.inquiry
-                              ? "Sob consulta"
-                              : money(
-                                  sp.sale_price_cents ?? sp.price_cents,
-                                  selected?.currency,
-                                )
-                            : "Não vinculado a esta loja"}
+                        <Txt muted size={11}>
+                          {[
+                            p.categories?.name,
+                            sp
+                              ? sp.published
+                                ? "Publicado"
+                                : "Oculto"
+                              : "Não vinculado",
+                            stockSummary,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </Txt>
-                        {sp && (
-                          <Txt size={12} muted>
-                            {sp.published ? "Publicado" : "Oculto"} ·{" "}
-                            {sp.stock_mode === "untracked"
-                              ? "Sem controle de estoque"
-                              : p.product_variants?.length
-                                ? p.product_variants
-                                    .map((v: any) => {
-                                      const balance = sp.store_variants?.find(
-                                        (sv: any) => sv.variant_id === v.id,
-                                      )?.stock;
-                                      return (
-                                        v.name +
-                                        ": " +
-                                        (balance ?? "não vinculada")
-                                      );
-                                    })
-                                    .join(" · ")
-                                : `Estoque: ${sp.stock}`}
-                          </Txt>
-                        )}
                       </View>
-                      <Button secondary onPress={() => setEditor(p)}>
-                        Editar
-                      </Button>
-                    </Row>
-                  </Card>
-                );
-              })}
+                      <Txt
+                        size={12}
+                        style={{
+                          width: compact ? 85 : 130,
+                          textAlign: "right",
+                        }}
+                      >
+                        {sp
+                          ? sp.inquiry
+                            ? "Sob consulta"
+                            : money(
+                                sp.sale_price_cents ?? sp.price_cents,
+                                selected?.currency,
+                              )
+                          : "—"}
+                      </Txt>
+                      <TableIcon
+                        icon="edit"
+                        label={"Editar " + p.name}
+                        onPress={() => setEditor(p)}
+                      />
+                    </TableRow>
+                  );
+                })}
+            </View>
           </>
         )}
         {tab === "orders" && (
