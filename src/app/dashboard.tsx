@@ -162,14 +162,16 @@ export default function Dashboard() {
   const canAccessStock = canAccessStore("stock") || canAccessReports;
   const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
-    ["products", t.products],
     ["inventory", "Inventário"],
-    ["categories", "Categorias"],
     ["reports", "Relatórios"],
     ["orders", t.orders],
     ["stores", t.stores],
+    ["products", t.products],
+    ["categories", "Categorias"],
     ["team", t.team],
     ["billing", t.billing],
+  ];
+  const footerNav: [DashboardTab, string][] = [
     ["account", t.account],
     ["support", legalCopy[lang].support],
   ];
@@ -630,6 +632,41 @@ export default function Dashboard() {
         </Card>
       </Page>
     );
+  const navItem = ([id, label]: [DashboardTab, string]) => (
+    <Pressable
+      key={id}
+      accessibilityRole="button"
+      accessibilityState={{ selected: tab === id }}
+      onPress={() => {
+        if (id === "support") {
+          void Linking.openURL(`https://wa.me/${SUPPORT_PHONE}`);
+          return;
+        }
+        setTab(id);
+        setStoreEditorOpen(false);
+        setNewStore(false);
+        setError("");
+        setNotice("");
+      }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 9,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        backgroundColor: tab === id ? c.light : "transparent",
+      }}
+    >
+      <DashboardIcon tab={id} color={tab === id ? c.primary : c.muted} />
+      <Txt
+        bold={tab === id}
+        style={{ color: tab === id ? c.primary : c.muted }}
+      >
+        {label}
+      </Txt>
+    </Pressable>
+  );
   const dashboard = (
     <View
       style={{
@@ -645,7 +682,8 @@ export default function Dashboard() {
           borderRightWidth: 1,
           borderColor: c.border,
           padding: 20,
-          gap: 24,
+          gap: compact ? 12 : 18,
+          minHeight: 0,
         }}
       >
         <Pressable onPress={() => router.push("/")}>
@@ -654,48 +692,22 @@ export default function Dashboard() {
           </Txt>
         </Pressable>
         <Badge>{currentPlan?.name ?? org.plan_id}</Badge>
-        <ScrollView horizontal={compact} showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal={compact}
+          showsHorizontalScrollIndicator={false}
+          style={compact ? { flexGrow: 0 } : { flex: 1, minHeight: 0 }}
+        >
           <View style={{ flexDirection: compact ? "row" : "column", gap: 8 }}>
-            {nav.map(([id, label]) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: tab === id }}
-                onPress={() => {
-                  if (id === "support") {
-                    void Linking.openURL(`https://wa.me/${SUPPORT_PHONE}`);
-                    return;
-                  }
-                  setTab(id);
-                  setStoreEditorOpen(false);
-                  setNewStore(false);
-                  setError("");
-                  setNotice("");
-                }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 9,
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
-                  borderRadius: 10,
-                  backgroundColor: tab === id ? c.light : "transparent",
-                }}
-              >
-                <DashboardIcon
-                  tab={id}
-                  color={tab === id ? c.primary : c.muted}
-                />
-                <Txt
-                  bold={tab === id}
-                  style={{ color: tab === id ? c.primary : c.muted }}
-                >
-                  {label}
-                </Txt>
-              </Pressable>
-            ))}
+            {nav.map(navItem)}
           </View>
         </ScrollView>
+        <View
+          style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: 8 }}
+        >
+          <View style={{ flexDirection: compact ? "row" : "column", gap: 4 }}>
+            {footerNav.map(navItem)}
+          </View>
+        </View>
         <Row>
           <Pressable onPress={toggle}>
             <Txt muted>◐ Tema</Txt>
