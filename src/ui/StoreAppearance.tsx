@@ -1,3 +1,4 @@
+import { usePlanBlocked } from "./PlanAccess";
 import React, { useEffect, useState } from "react";
 import { View, Image, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -77,12 +78,9 @@ export function StoreAppearance({
     if (!response.ok) throw new Error(result.error);
     return result;
   }
-  return (
-    <Card>
-      <Txt size={19} bold>
-        Aparência da vitrine
-      </Txt>
-      <StoreLogoEditor store={store} onSaved={onSaved} />
+  const customizationBlocked = usePlanBlocked("customization");
+  const controls = (
+    <>
       <Txt muted size={12}>
         Defina as cinco cores. Personalização disponível nos planos compatíveis.
       </Txt>
@@ -263,6 +261,19 @@ export function StoreAppearance({
       >
         {busy ? "Salvando…" : "Salvar aparência"}
       </Button>
+    </>
+  );
+  return (
+    <Card>
+      <Txt size={19} bold>
+        Aparência da vitrine
+      </Txt>
+      <StoreLogoEditor store={store} onSaved={onSaved} />
+      {customizationBlocked ? (
+        <Notice message="" error requirement={{ feature: "customization" }} />
+      ) : (
+        controls
+      )}
     </Card>
   );
 }

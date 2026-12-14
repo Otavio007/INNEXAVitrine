@@ -108,6 +108,13 @@ export function Reports({
               <Txt muted>Nenhum alerta no momento.</Txt>
             )}
           </Card>
+          {!report.advanced && (
+            <Notice
+              message=""
+              error
+              requirement={{ feature: "advanced_reports" }}
+            />
+          )}
           {report.advanced && (
             <Card>
               <Txt bold size={22}>

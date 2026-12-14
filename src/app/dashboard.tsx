@@ -30,6 +30,11 @@ import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
 import { InventoryPanel } from "../ui/Inventory";
 import { Reports } from "../ui/Reports";
+import {
+  PlanAccessContext,
+  hasPlanFeature,
+  type DashboardPlan,
+} from "../ui/PlanAccess";
 import { DashboardIcon, type DashboardTab } from "../ui/DashboardIcon";
 import { Categories } from "../ui/Categories";
 import { OpeningHoursFields } from "../ui/OpeningHoursFields";
@@ -145,6 +150,16 @@ export default function Dashboard() {
     membership?.role === "owner" ||
     membership?.permissions?.includes("catalogue");
   const currentPlan = plans.find((p) => p.id === org?.plan_id);
+  const canAccessStore = (permission: string) =>
+    Boolean(
+      admin ||
+      membership?.role === "owner" ||
+      (membership?.active !== false &&
+        membership?.permissions?.includes(permission) &&
+        membership?.store_ids?.includes(shop)),
+    );
+  const canAccessReports = canAccessStore("reports");
+  const canAccessStock = canAccessStore("stock") || canAccessReports;
   const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
     ["products", t.products],
@@ -177,10 +192,14 @@ export default function Dashboard() {
       }
       const results = await Promise.all([
         client.from("organizations").select("*").order("created_at").limit(1),
-        client.from("plans").select("*").order("price_cents"),
+        client
+          .from("plans")
+          .select("*,plan_features(feature,enabled)")
+          .order("price_cents"),
         client.rpc("is_platform_admin"),
       ]);
       if (results[0].error) throw results[0].error;
+      if (results[1].error) throw results[1].error;
       setCurrentUser(session.session.user.id);
       const organization = results[0].data?.[0];
       setOrg(organization ?? null);
@@ -611,7 +630,7 @@ export default function Dashboard() {
         </Card>
       </Page>
     );
-  return (
+  const dashboard = (
     <View
       style={{
         flex: 1,
@@ -818,13 +837,24 @@ export default function Dashboard() {
             canEdit={Boolean(canEditCatalogue)}
           />
         )}
-        {tab === "reports" && (
-          <Reports key={shop} store={shop} currency={selected?.currency} />
-        )}
+        {tab === "reports" &&
+          (!canAccessReports ? (
+            <Notice
+              message="Você não tem permissão para visualizar os relatórios desta loja."
+              error
+            />
+          ) : currentPlan?.plan_features &&
+            !hasPlanFeature(currentPlan as DashboardPlan, "statistics") ? (
+            <Notice message="" error requirement={{ feature: "statistics" }} />
+          ) : (
+            <Reports key={shop} store={shop} currency={selected?.currency} />
+          ))}
         {tab === "inventory" && (
           <InventoryPanel
             key={shop}
             store={shop}
+            canAccessReports={canAccessReports}
+            canAccessStock={canAccessStock}
             onAdjusted={() => {
               void load(shop);
             }}
@@ -1576,39 +1606,42 @@ export default function Dashboard() {
               </Txt>
             </Card>
             <Row style={{ alignItems: "stretch" }}>
-              {plans.map((p) => (
-                <Card key={p.id} style={{ flex: 1, minWidth: 230 }}>
-                  <Txt size={24} bold>
-                    {p.name}
-                  </Txt>
-                  <Txt size={30} bold>
-                    {money(p.price_cents)}
-                    <Txt muted size={13}>
-                      /mês
+              {plans
+                .filter((p) => p.active !== false || p.id === org.plan_id)
+                .map((p) => (
+                  <Card key={p.id} style={{ flex: 1, minWidth: 230 }}>
+                    <Txt size={24} bold>
+                      {p.name}
                     </Txt>
-                  </Txt>
-                  <Txt>
-                    {p.stores_limit} lojas · {p.products_limit} produtos
-                  </Txt>
-                  <Txt>
-                    {p.users_limit} usuários · {p.photos_limit} fotos/produto
-                  </Txt>
-                  {p.id !== org.plan_id && (
-                    <Button
-                      disabled={busy || !billingEnabled}
-                      onPress={() =>
-                        p.id === "free"
-                          ? billing("cancel")
-                          : (setRenewalAccepted(false), setBillingChoice(p.id))
-                      }
-                    >
-                      {p.price_cents > (currentPlan?.price_cents ?? 0)
-                        ? "Escolher plano"
-                        : "Reduzir na renovação"}
-                    </Button>
-                  )}
-                </Card>
-              ))}
+                    <Txt size={30} bold>
+                      {money(p.price_cents)}
+                      <Txt muted size={13}>
+                        /mês
+                      </Txt>
+                    </Txt>
+                    <Txt>
+                      {p.stores_limit} lojas · {p.products_limit} produtos
+                    </Txt>
+                    <Txt>
+                      {p.users_limit} usuários · {p.photos_limit} fotos/produto
+                    </Txt>
+                    {p.id !== org.plan_id && org.owner_id === currentUser && (
+                      <Button
+                        disabled={busy || !billingEnabled}
+                        onPress={() =>
+                          p.id === "free"
+                            ? billing("cancel")
+                            : (setRenewalAccepted(false),
+                              setBillingChoice(p.id))
+                        }
+                      >
+                        {p.price_cents > (currentPlan?.price_cents ?? 0)
+                          ? "Escolher plano"
+                          : "Reduzir na renovação"}
+                      </Button>
+                    )}
+                  </Card>
+                ))}
             </Row>
             {subscription &&
               !subscription.cancel_at_period_end &&
@@ -1913,5 +1946,33 @@ export default function Dashboard() {
         />
       )}
     </View>
+  );
+  return (
+    <PlanAccessContext.Provider
+      value={{
+        plans: plans as DashboardPlan[],
+        current: currentPlan as DashboardPlan | undefined,
+        usage: {
+          stores_limit: shops.length,
+          products_limit: products.length,
+          users_limit: members.filter((member) => member.active !== false)
+            .length,
+          storage_bytes: usage,
+        },
+        canChange: org.owner_id === currentUser,
+        onChange: (plan) => {
+          setEditor(undefined);
+          setOrder(null);
+          setEditingOrder(false);
+          setError("");
+          setNotice("");
+          setRenewalAccepted(false);
+          setBillingChoice(billingEnabled ? plan.id : null);
+          setTab("billing");
+        },
+      }}
+    >
+      {dashboard}
+    </PlanAccessContext.Provider>
   );
 }

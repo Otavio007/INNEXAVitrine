@@ -313,9 +313,13 @@ function Sales({ store, refresh }: { store: string; refresh: number }) {
 
 export function InventoryPanel({
   store,
+  canAccessReports,
+  canAccessStock,
   onAdjusted,
 }: {
   store: string;
+  canAccessReports: boolean;
+  canAccessStock: boolean;
   onAdjusted: () => void;
 }) {
   const [summary, setSummary] = useState<InventoryData | null>(null);
@@ -413,8 +417,13 @@ export function InventoryPanel({
         )}
       </View>
     );
-  if (!summary.can_view && !summary.can_report)
-    return <Txt muted>O inventário exige permissão e plano compatível.</Txt>;
+  if (!canAccessStock && !canAccessReports)
+    return (
+      <Notice
+        message="Você não tem permissão para consultar o inventário desta loja."
+        error
+      />
+    );
 
   const term = search.trim().toLocaleLowerCase();
   const low = (stock: number | null, threshold: number) =>
@@ -432,6 +441,12 @@ export function InventoryPanel({
 
   return (
     <>
+      {canAccessStock && !summary.can_view && (
+        <Notice message="" error requirement={{ feature: "stock" }} />
+      )}
+      {canAccessReports && !summary.can_report && (
+        <Notice message="" error requirement={{ feature: "statistics" }} />
+      )}
       {summary.can_view && (
         <Card>
           <Row style={{ justifyContent: "space-between" }}>

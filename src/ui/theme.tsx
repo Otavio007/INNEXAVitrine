@@ -1,3 +1,8 @@
+import {
+  planRequirementFromError,
+  usePlanUpgrade,
+  type PlanRequirement,
+} from "./PlanAccess";
 import React, { createContext, useContext, useState, useEffect } from "react";
 import {
   Pressable,
@@ -293,11 +298,16 @@ export function Badge({ children }: React.PropsWithChildren) {
 export function Notice({
   message,
   error = false,
+  requirement,
 }: {
   message: string;
   error?: boolean;
+  requirement?: PlanRequirement;
 }) {
-  if (!message) return null;
+  const upgrade = usePlanUpgrade(
+    requirement ?? (error ? planRequirementFromError(message) : undefined),
+  );
+  if (!message && !upgrade) return null;
   return (
     <View
       accessibilityRole="alert"
@@ -307,7 +317,26 @@ export function Notice({
         backgroundColor: error ? "#fff0f0" : "#e8f7f0",
       }}
     >
-      <Txt style={{ color: error ? "#a42236" : "#116448" }}>{message}</Txt>
+      {!!message && (
+        <Txt style={{ color: error ? "#a42236" : "#116448" }}>{message}</Txt>
+      )}
+      {upgrade && (
+        <View style={{ gap: 8, marginTop: message ? 8 : 0 }}>
+          <Txt style={{ color: error ? "#a42236" : "#116448" }}>
+            {upgrade.message}
+          </Txt>
+          {upgrade.requestOwner && (
+            <Txt style={{ color: "#a42236" }}>
+              Peça ao proprietário para alterar o plano.
+            </Txt>
+          )}
+          {upgrade.onChange && (
+            <Row>
+              <Button onPress={upgrade.onChange}>Mudar plano</Button>
+            </Row>
+          )}
+        </View>
+      )}
     </View>
   );
 }

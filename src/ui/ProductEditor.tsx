@@ -1,3 +1,4 @@
+import { usePlanBlocked } from "./PlanAccess";
 import React, { useState, useEffect } from "react";
 import { Modal, View, ScrollView, Pressable } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -23,6 +24,10 @@ export function ProductEditor({
   onSaved: (warning?: string) => void;
 }) {
   const { c } = useTheme();
+  const stockBlocked = usePlanBlocked("stock");
+  const variantsBlocked = usePlanBlocked("variants");
+  const addonsBlocked = usePlanBlocked("addons");
+  const tiersBlocked = usePlanBlocked("quantity_prices");
   const sp = product?.store_products?.find((s: Data) => s.store_id === store);
   const [name, setName] = useState(product?.name ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
@@ -446,21 +451,25 @@ export function ProductEditor({
           <Txt size={21} bold>
             Estoque desta loja
           </Txt>
-          <Row>
-            {[
-              ["untracked", "Sem controle"],
-              ["block", "Bloquear sem saldo"],
-              ["allow_negative", "Permitir saldo negativo"],
-            ].map(([id, label]) => (
-              <Button
-                key={id}
-                secondary={stockMode !== id}
-                onPress={() => setStockMode(id)}
-              >
-                {label}
-              </Button>
-            ))}
-          </Row>
+          {stockBlocked ? (
+            <Notice message="" error requirement={{ feature: "stock" }} />
+          ) : (
+            <Row>
+              {[
+                ["untracked", "Sem controle"],
+                ["block", "Bloquear sem saldo"],
+                ["allow_negative", "Permitir saldo negativo"],
+              ].map(([id, label]) => (
+                <Button
+                  key={id}
+                  secondary={stockMode !== id}
+                  onPress={() => setStockMode(id)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Row>
+          )}
           {stockMode !== "untracked" && canAdjustStock && (
             <Field
               label={
@@ -567,17 +576,21 @@ export function ProductEditor({
               </Button>
             </Card>
           ))}
-          <Button
-            secondary
-            onPress={() =>
-              setVariants([
-                ...variants,
-                { name: "", sku: "", price: "", delta: "" },
-              ])
-            }
-          >
-            ＋ Adicionar combinação
-          </Button>
+          {variantsBlocked ? (
+            <Notice message="" error requirement={{ feature: "variants" }} />
+          ) : (
+            <Button
+              secondary
+              onPress={() =>
+                setVariants([
+                  ...variants,
+                  { name: "", sku: "", price: "", delta: "" },
+                ])
+              }
+            >
+              ＋ Adicionar combinação
+            </Button>
+          )}
           <Txt size={21} bold>
             Adicionais e escolhas
           </Txt>
@@ -715,17 +728,21 @@ export function ProductEditor({
               </Button>
             </Card>
           ))}
-          <Button
-            secondary
-            onPress={() =>
-              setGroups([
-                ...groups,
-                { name: "", minimum: 0, maximum: 1, options: [] },
-              ])
-            }
-          >
-            ＋ Grupo de adicionais
-          </Button>
+          {addonsBlocked ? (
+            <Notice message="" error requirement={{ feature: "addons" }} />
+          ) : (
+            <Button
+              secondary
+              onPress={() =>
+                setGroups([
+                  ...groups,
+                  { name: "", minimum: 0, maximum: 1, options: [] },
+                ])
+              }
+            >
+              ＋ Grupo de adicionais
+            </Button>
+          )}
           <Txt size={21} bold>
             Preços por quantidade
           </Txt>
@@ -760,12 +777,20 @@ export function ProductEditor({
               </Button>
             </Row>
           ))}
-          <Button
-            secondary
-            onPress={() => setTiers([...tiers, { minimum: "10", price: "" }])}
-          >
-            ＋ Faixa de quantidade
-          </Button>
+          {tiersBlocked ? (
+            <Notice
+              message=""
+              error
+              requirement={{ feature: "quantity_prices" }}
+            />
+          ) : (
+            <Button
+              secondary
+              onPress={() => setTiers([...tiers, { minimum: "10", price: "" }])}
+            >
+              ＋ Faixa de quantidade
+            </Button>
+          )}
           <Notice message={error} error />
           <Button disabled={busy || !name.trim()} onPress={save}>
             {busy ? "Salvando…" : "Salvar produto"}
