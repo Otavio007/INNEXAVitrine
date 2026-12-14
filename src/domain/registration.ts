@@ -1,3 +1,4 @@
+import { requireStrongPassword } from "./password";
 import { resolveMunicipality } from "./municipalities";
 export type Registration = {
   name: string;
@@ -31,8 +32,7 @@ export function registrationData(input: Registration) {
     throw new Error("Selecione sua cidade na lista de municípios.");
   if (cnpj && !/^[A-Z0-9]{12}\d{2}$/.test(cnpj))
     throw new Error("Confira o CNPJ ou deixe o campo vazio.");
-  if (input.password.length < 8)
-    throw new Error("Crie uma senha com pelo menos 8 caracteres.");
+  requireStrongPassword(input.password);
   return {
     email,
     password: input.password,

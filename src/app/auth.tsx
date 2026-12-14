@@ -12,6 +12,8 @@ import {
   Row,
   useCompact,
 } from "../ui/theme";
+import { assessPassword, requireStrongPassword } from "../domain/password";
+import { PasswordField } from "../ui/PasswordField";
 import { Header } from "../ui/Header";
 import { db, configured } from "../lib/supabase";
 import { useLocale } from "../lib/i18n";
@@ -57,7 +59,6 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
           cnpj: "CNPJ da empresa (opcional)",
           intro: "Seu negócio, em uma vitrine simples de gerenciar.",
           hint: "Todos os campos são obrigatórios, exceto o CNPJ.",
-          password: "Pelo menos 8 caracteres",
           account: "Já tem uma conta?",
           privacy: "Seus dados serão usados para criar e gerenciar sua conta.",
         }
@@ -69,7 +70,6 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             cnpj: "CNPJ de la empresa (opcional)",
             intro: "Tu negocio, en un escaparate fácil de gestionar.",
             hint: "Todos los campos son obligatorios excepto el CNPJ.",
-            password: "Al menos 8 caracteres",
             account: "¿Ya tienes una cuenta?",
             privacy:
               "Tus datos se utilizarán para crear y gestionar tu cuenta.",
@@ -81,7 +81,6 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             cnpj: "Company CNPJ (optional)",
             intro: "Your business, in a storefront that is easy to manage.",
             hint: "All fields are required except CNPJ.",
-            password: "At least 8 characters",
             account: "Already have an account?",
             privacy:
               "Your details will be used to create and manage your account.",
@@ -98,6 +97,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             router.replace(dashboardTarget);
         });
   }, []);
+  const newPassword = mode === "signup" || mode === "reset";
   async function submit() {
     setBusy(true);
     setError("");
@@ -135,6 +135,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
         if (error) throw error;
         setMsg(t.resetEmailSent);
       } else if (mode === "reset") {
+        requireStrongPassword(password);
         const { error } = await client.auth.updateUser({ password });
         if (error) throw error;
         setMsg(t.passwordUpdated);
@@ -253,17 +254,12 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             </>
           )}
           {mode !== "forgot" && (
-            <Field
+            <PasswordField
+              key={mode}
               label={t.password}
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
-              autoComplete={
-                mode === "signup" || mode === "reset"
-                  ? "new-password"
-                  : "current-password"
-              }
-              placeholder={mode === "signup" ? copy.password : undefined}
+              newPassword={newPassword}
             />
           )}
           <Notice message={error} error />
@@ -272,8 +268,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             disabled={
               busy ||
               (!email && mode !== "reset") ||
-              ((mode === "signup" || mode === "reset") &&
-                password.length < 8) ||
+              (newPassword && !assessPassword(password).valid) ||
               (mode === "login" && !password) ||
               (mode === "signup" &&
                 (!name.trim() || !whatsapp.trim() || !city.trim()))
