@@ -1,16 +1,9 @@
 import { SignupButton } from "../components/ui/button-5";
-import { FlowButton as Button } from "../components/ui/flow-button";
-import React, { useRef } from "react";
+import React from "react";
 import { LegalLinks } from "../ui/LegalLinks";
 import { FloatingWhatsApp } from "../ui/FloatingWhatsApp";
-import {
-  AccessibilityInfo,
-  Image,
-  View,
-  Pressable,
-  ScrollView,
-} from "react-native";
-import { Link, router, useLoaderData } from "expo-router";
+import { View } from "react-native";
+import { router, useLoaderData } from "expo-router";
 import Head from "expo-router/head";
 import {
   Page,
@@ -26,7 +19,6 @@ import { Header } from "../ui/Header";
 import { useLocale } from "../lib/i18n";
 import { money } from "../domain/commerce";
 import { publicPlans, planBulletPoints } from "../lib/plans";
-import { demoShops } from "../data/demo";
 import { LandingUseCases, LandingIntegration } from "../ui/LandingUseCases";
 import {
   LandingPhones,
@@ -45,25 +37,9 @@ export default function Landing() {
   const { t, lang } = useLocale();
   const compact = useCompact();
   const { c } = useTheme();
-  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const useCasesOffset = useRef(0);
-  async function showUseCases() {
-    const reduced = await AccessibilityInfo.isReduceMotionEnabled();
-    if (typeof document !== "undefined") {
-      document.getElementById("como-funciona")?.scrollIntoView({
-        behavior: reduced ? "instant" : "smooth",
-        block: "start",
-      });
-      return;
-    }
-    pageRef.current?.scrollTo({
-      y: useCasesOffset.current,
-      animated: !reduced,
-    });
-  }
   return (
     <View style={{ flex: 1 }}>
-      <Page scrollRef={pageRef}>
+      <Page>
         <Head>
           <title>INNEXA Vitrine — Catálogos e cardápios pelo WhatsApp</title>
           <meta
@@ -104,9 +80,6 @@ export default function Landing() {
               <SignupButton onPress={() => router.push("/signup")}>
                 {t.start}
               </SignupButton>
-              <Button secondary onPress={showUseCases}>
-                {t.demo}
-              </Button>
             </Row>
             <Txt size={13} muted>
               ✓ {t.noCard}
@@ -114,12 +87,7 @@ export default function Landing() {
           </View>
           <LandingPhones />
         </Row>
-        <View
-          nativeID="como-funciona"
-          onLayout={(event) => {
-            useCasesOffset.current = event.nativeEvent.layout.y;
-          }}
-        >
+        <View nativeID="como-funciona">
           <LandingUseCases />
         </View>
         <LandingAdminPreview />
@@ -180,54 +148,6 @@ export default function Landing() {
                 </SignupButton>
               </Card>
             ))}
-          </Row>
-        </View>
-        <View style={{ gap: 20 }}>
-          <Txt size={32} bold>
-            {t.demo}
-          </Txt>
-          <Row style={{ alignItems: "stretch" }}>
-            {[demoShops["casa-do-cafe"], demoShops["atelier-urbano"]].map(
-              (s) => (
-                <Link key={s.id} href={`/s/${s.slug}`} asChild>
-                  <Pressable
-                    testID={`landing-demo-card-${s.slug}`}
-                    accessibilityRole="link"
-                    style={{ flex: 1, minWidth: 280, borderRadius: 12 }}
-                  >
-                    <Card>
-                      <View style={{ borderRadius: 10, overflow: "hidden" }}>
-                        <Image
-                          testID={`landing-demo-image-${s.slug}`}
-                          source={{ uri: s.cover }}
-                          style={{ width: "100%", height: 220 }}
-                          accessibilityLabel={s.name}
-                        />
-                      </View>
-                      <Badge>
-                        {s.segment === "food" ? t.menu : t.catalogue}
-                      </Badge>
-                      <Txt size={25} bold>
-                        {s.name} ↗
-                      </Txt>
-                      <Txt muted>{t.demoLabel}</Txt>
-                      <Row style={{ justifyContent: "space-between" }}>
-                        <Txt bold size={13} style={{ color: c.accent }}>
-                          {lang === "pt"
-                            ? "Explorar demonstração"
-                            : lang === "es"
-                              ? "Explorar demostración"
-                              : "Explore demo"}
-                        </Txt>
-                        <Txt size={18} style={{ color: c.accent }}>
-                          ↗
-                        </Txt>
-                      </Row>
-                    </Card>
-                  </Pressable>
-                </Link>
-              ),
-            )}
           </Row>
         </View>
         <LandingIntegration />

@@ -27,19 +27,14 @@ const motionStyles = `
 [data-testid^="showcase-phone-"] { transition: transform 220ms ease; }
 [data-testid="showcase-phone-catalogue"] { transform: rotate(-5deg); }
 [data-testid="showcase-phone-menu"] { transform: rotate(5deg); }
-[data-testid^="landing-demo-card-"] { transition: transform 200ms ease, box-shadow 200ms ease; }
-[data-testid^="landing-demo-image-"] { transition: transform 320ms ease; }
-[data-testid^="landing-demo-card-"]:focus-visible,
 [data-testid^="showcase-phone-"]:focus-visible,
 [data-testid="admin-preview-open"]:focus-visible { outline: 2px solid #2563EB; outline-offset: 5px; }
 @media (hover: hover) and (pointer: fine) {
-  [data-testid^="landing-demo-card-"]:hover { transform: translateY(-5px); box-shadow: 0 14px 30px rgba(19,34,59,.09); }
-  [data-testid^="landing-demo-card-"]:hover [data-testid^="landing-demo-image-"] { transform: scale(1.045); }
   [data-testid="showcase-phone-catalogue"]:hover { transform: translateY(-5px) rotate(-3deg); }
   [data-testid="showcase-phone-menu"]:hover { transform: translateY(-5px) rotate(3deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-testid^="showcase-phone-"], [data-testid^="landing-demo-card-"], [data-testid^="landing-demo-image-"] { transition: none !important; transform: none !important; }
+  [data-testid^="showcase-phone-"] { transition: none !important; transform: none !important; }
 }
 `;
 
