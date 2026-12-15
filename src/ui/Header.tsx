@@ -3,7 +3,13 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Row, Txt, Button, useTheme, useCompact } from "./theme";
 import { useLocale } from "../lib/i18n";
-export function Header({ showSignup = true }: { showSignup?: boolean }) {
+export function Header({
+  showSignup = true,
+  showLogin = true,
+}: {
+  showSignup?: boolean;
+  showLogin?: boolean;
+}) {
   const { t, lang, setLang } = useLocale();
   const { toggle, dark } = useTheme();
   const small = useCompact();
@@ -39,7 +45,7 @@ export function Header({ showSignup = true }: { showSignup?: boolean }) {
         >
           <Txt>{dark ? "☀" : "◐"}</Txt>
         </Pressable>
-        {!small && (
+        {!small && showLogin && (
           <Button secondary onPress={() => router.push("/auth")}>
             {t.login}
           </Button>

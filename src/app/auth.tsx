@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { LegalLinks } from "../ui/LegalLinks";
 import { router, useLocalSearchParams } from "expo-router";
-import { View, Pressable } from "react-native";
+import { Image, ScrollView, StyleSheet, View, Pressable } from "react-native";
 import {
-  Page,
+  useTheme,
   Card,
   Txt,
   Field,
@@ -43,6 +43,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   const [busy, setBusy] = useState(false);
   const { t, lang } = useLocale();
   const compact = useCompact();
+  const { c, dark } = useTheme();
   const signupLabel = requestedPlan
     ? lang === "pt"
       ? "Criar conta e continuar"
@@ -155,189 +156,219 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
     }
   }
   return (
-    <Page>
-      <Header showSignup={false} />
-      <View
-        style={{
-          width: "100%",
-          maxWidth: mode === "signup" ? 500 : 400,
-          alignSelf: "center",
-          paddingVertical: compact ? 12 : 28,
-        }}
+    <>
+      <Image
+        source={{ uri: "/media/retail-cover.jpg" }}
+        resizeMode="cover"
+        accessible={false}
+        style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}
+      />
+      <ScrollView
+        style={{ flex: 1, backgroundColor: dark ? "#06112499" : "#0c21464d" }}
+        contentContainerStyle={{ flexGrow: 1 }}
       >
-        <Card style={{ padding: compact ? 20 : 28, gap: 16 }}>
-          <Txt muted size={12}>
-            INNEXA VITRINE
-          </Txt>
-          <Txt size={26} bold style={{ letterSpacing: -0.6 }}>
-            {mode === "signup"
-              ? t.signup
-              : mode === "forgot"
-                ? t.forgot
-                : mode === "reset"
-                  ? t.newPassword
-                  : t.login}
-          </Txt>
-          {mode === "signup" && (
-            <>
-              {requestedPlan && (
-                <Txt bold size={13}>
-                  {lang === "pt"
-                    ? "Plano selecionado"
-                    : lang === "es"
-                      ? "Plan seleccionado"
-                      : "Selected plan"}
-                  : {selectedPlanName}
-                </Txt>
-              )}
-              <Txt muted size={13}>
-                {copy.intro}
-              </Txt>
-              <Txt muted size={12}>
-                {copy.hint}
-              </Txt>
-              <Field
-                label={copy.name}
-                value={name}
-                onChangeText={setName}
-                maxLength={120}
-                autoComplete="name"
-              />
-            </>
-          )}
-          {mode !== "reset" && (
-            <Field
-              label={t.email}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              maxLength={254}
-            />
-          )}
-          {mode === "signup" && (
-            <>
-              <Row style={{ alignItems: "flex-start", gap: 12 }}>
-                <View style={{ width: compact ? "100%" : "48%" }}>
-                  <Field
-                    label={copy.phone}
-                    value={whatsapp}
-                    onChangeText={setWhatsapp}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    placeholder="(19) 99999-9999"
-                    maxLength={24}
-                  />
-                </View>
-                <View style={{ width: compact ? "100%" : "48%" }}>
-                  <CitySelect
-                    label={copy.city}
-                    value={city}
-                    cityId={cityId}
-                    onChange={(name, _state, id) => {
-                      setCity(name);
-                      setCityId(id);
-                    }}
-                  />
-                </View>
-              </Row>
-              <Field
-                label={copy.cnpj}
-                value={cnpj}
-                onChangeText={setCnpj}
-                autoCapitalize="characters"
-                maxLength={18}
-                placeholder="00.000.000/0000-00"
-              />
-            </>
-          )}
-          {mode !== "forgot" && (
-            <PasswordField
-              key={mode}
-              label={t.password}
-              value={password}
-              onChangeText={setPassword}
-              newPassword={newPassword}
-            />
-          )}
-          <Notice message={error} error />
-          <Notice message={msg} />
-          <Button
-            disabled={
-              busy ||
-              (!email && mode !== "reset") ||
-              (newPassword && !assessPassword(password).valid) ||
-              (mode === "login" && !password) ||
-              (mode === "signup" &&
-                (!name.trim() || !whatsapp.trim() || !city.trim()))
-            }
-            onPress={submit}
+        <View
+          style={{ backgroundColor: c.bg + "f5", padding: compact ? 10 : 14 }}
+        >
+          <View style={{ width: "100%", maxWidth: 1160, alignSelf: "center" }}>
+            <Header showSignup={false} showLogin={mode !== "login"} />
+          </View>
+        </View>
+        <View
+          style={{
+            flexGrow: 1,
+            justifyContent: "center",
+            width: "100%",
+            maxWidth: mode === "signup" ? 532 : 432,
+            alignSelf: "center",
+            paddingHorizontal: 16,
+            paddingVertical: compact ? 24 : 40,
+          }}
+        >
+          <Card
+            style={{
+              padding: compact ? 20 : 28,
+              gap: 16,
+              backgroundColor: c.surface + "ed",
+              borderColor: c.surface + "99",
+              boxShadow: "0 12px 40px rgba(6, 17, 36, 0.2)",
+            }}
           >
-            {busy
-              ? t.loading
-              : mode === "signup"
-                ? signupLabel
-                : mode === "forgot"
-                  ? t.sendInstructions
-                  : mode === "reset"
-                    ? t.savePassword
-                    : t.login}
-          </Button>
-          {mode === "signup" && (
-            <Txt muted size={11}>
-              {copy.privacy}
+            <Txt muted size={12}>
+              INNEXA VITRINE
             </Txt>
-          )}
-          <Row>
+            <Txt size={26} bold style={{ letterSpacing: -0.6 }}>
+              {mode === "signup"
+                ? t.signup
+                : mode === "forgot"
+                  ? t.forgot
+                  : mode === "reset"
+                    ? t.newPassword
+                    : t.login}
+            </Txt>
             {mode === "signup" && (
-              <Txt muted size={12}>
-                {copy.account}
-              </Txt>
-            )}
-            {mode !== "login" && (
-              <Pressable
-                onPress={() => {
-                  setMode("login");
-                  router.replace(
-                    requestedPlan
-                      ? { pathname: "/auth", params: { plan: requestedPlan } }
-                      : "/auth",
-                  );
-                  setError("");
-                }}
-              >
-                <Txt>{t.login}</Txt>
-              </Pressable>
-            )}
-            {mode === "login" && (
               <>
-                <Pressable
-                  onPress={() =>
-                    router.push(
-                      requestedPlan
-                        ? {
-                            pathname: "/signup",
-                            params: { plan: requestedPlan },
-                          }
-                        : "/signup",
-                    )
-                  }
-                >
-                  <Txt>{t.signup}</Txt>
-                </Pressable>
-                <Pressable onPress={() => setMode("forgot")}>
-                  <Txt muted>{t.forgot}</Txt>
-                </Pressable>
+                {requestedPlan && (
+                  <Txt bold size={13}>
+                    {lang === "pt"
+                      ? "Plano selecionado"
+                      : lang === "es"
+                        ? "Plan seleccionado"
+                        : "Selected plan"}
+                    : {selectedPlanName}
+                  </Txt>
+                )}
+                <Txt muted size={13}>
+                  {copy.intro}
+                </Txt>
+                <Txt muted size={12}>
+                  {copy.hint}
+                </Txt>
+                <Field
+                  label={copy.name}
+                  value={name}
+                  onChangeText={setName}
+                  maxLength={120}
+                  autoComplete="name"
+                />
               </>
             )}
-          </Row>
-          {!configured && (
-            <Notice message="Ambiente de desenvolvimento: configure o Supabase para habilitar cadastro e login." />
-          )}
-        </Card>
-      </View>
-      <LegalLinks credit />
-    </Page>
+            {mode !== "reset" && (
+              <Field
+                label={t.email}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                maxLength={254}
+              />
+            )}
+            {mode === "signup" && (
+              <>
+                <Row style={{ alignItems: "flex-start", gap: 12 }}>
+                  <View style={{ width: compact ? "100%" : "48%" }}>
+                    <Field
+                      label={copy.phone}
+                      value={whatsapp}
+                      onChangeText={setWhatsapp}
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                      placeholder="(19) 99999-9999"
+                      maxLength={24}
+                    />
+                  </View>
+                  <View style={{ width: compact ? "100%" : "48%" }}>
+                    <CitySelect
+                      label={copy.city}
+                      value={city}
+                      cityId={cityId}
+                      onChange={(name, _state, id) => {
+                        setCity(name);
+                        setCityId(id);
+                      }}
+                    />
+                  </View>
+                </Row>
+                <Field
+                  label={copy.cnpj}
+                  value={cnpj}
+                  onChangeText={setCnpj}
+                  autoCapitalize="characters"
+                  maxLength={18}
+                  placeholder="00.000.000/0000-00"
+                />
+              </>
+            )}
+            {mode !== "forgot" && (
+              <PasswordField
+                key={mode}
+                label={t.password}
+                value={password}
+                onChangeText={setPassword}
+                newPassword={newPassword}
+              />
+            )}
+            <Notice message={error} error />
+            <Notice message={msg} />
+            <Button
+              disabled={
+                busy ||
+                (!email && mode !== "reset") ||
+                (newPassword && !assessPassword(password).valid) ||
+                (mode === "login" && !password) ||
+                (mode === "signup" &&
+                  (!name.trim() || !whatsapp.trim() || !city.trim()))
+              }
+              onPress={submit}
+            >
+              {busy
+                ? t.loading
+                : mode === "signup"
+                  ? signupLabel
+                  : mode === "forgot"
+                    ? t.sendInstructions
+                    : mode === "reset"
+                      ? t.savePassword
+                      : t.login}
+            </Button>
+            {mode === "signup" && (
+              <Txt muted size={11}>
+                {copy.privacy}
+              </Txt>
+            )}
+            <Row>
+              {mode === "signup" && (
+                <Txt muted size={12}>
+                  {copy.account}
+                </Txt>
+              )}
+              {mode !== "login" && (
+                <Pressable
+                  onPress={() => {
+                    setMode("login");
+                    router.replace(
+                      requestedPlan
+                        ? { pathname: "/auth", params: { plan: requestedPlan } }
+                        : "/auth",
+                    );
+                    setError("");
+                  }}
+                >
+                  <Txt>{t.login}</Txt>
+                </Pressable>
+              )}
+              {mode === "login" && (
+                <>
+                  <Pressable
+                    onPress={() =>
+                      router.push(
+                        requestedPlan
+                          ? {
+                              pathname: "/signup",
+                              params: { plan: requestedPlan },
+                            }
+                          : "/signup",
+                      )
+                    }
+                  >
+                    <Txt>{t.signup}</Txt>
+                  </Pressable>
+                  <Pressable onPress={() => setMode("forgot")}>
+                    <Txt muted>{t.forgot}</Txt>
+                  </Pressable>
+                </>
+              )}
+            </Row>
+            {!configured && (
+              <Notice message="Ambiente de desenvolvimento: configure o Supabase para habilitar cadastro e login." />
+            )}
+          </Card>
+        </View>
+        <View style={{ backgroundColor: c.bg + "fa", padding: 16 }}>
+          <LegalLinks credit />
+        </View>
+      </ScrollView>
+    </>
   );
 }
