@@ -141,7 +141,7 @@ export default function Dashboard() {
     ...emptyAddress,
   });
   const [published, setPublished] = useState(false);
-  const [color, setColor] = useState("#1765f3");
+  const [color, setColor] = useState("#2563EB");
   const [delivery, setDelivery] = useState(false);
   const [fee, setFee] = useState("0");
   const [stockVisible, setStockVisible] = useState(false);
@@ -448,7 +448,7 @@ export default function Dashboard() {
       return;
     }
     if (!/^#[0-9a-f]{6}$/i.test(color)) {
-      setError("Use uma cor no formato #1765f3.");
+      setError("Use uma cor no formato #2563EB.");
       return;
     }
     let details: StoreAddress;
@@ -681,10 +681,10 @@ export default function Dashboard() {
         backgroundColor: tab === id ? c.light : "transparent",
       }}
     >
-      <DashboardIcon tab={id} color={tab === id ? c.primary : c.muted} />
+      <DashboardIcon tab={id} color={tab === id ? c.accent : c.muted} />
       <Txt
         bold={tab === id}
-        style={{ color: tab === id ? c.primary : c.muted }}
+        style={{ color: tab === id ? c.accent : c.muted }}
       >
         {label}
       </Txt>
@@ -727,7 +727,7 @@ export default function Dashboard() {
       >
         <Pressable onPress={() => router.push("/")}>
           <Txt size={23} bold>
-            innexa <Txt style={{ color: c.primary }}>vitrine</Txt>
+            innexa <Txt style={{ color: c.accent }}>vitrine</Txt>
           </Txt>
         </Pressable>
         <Badge>{currentPlan?.name ?? org.plan_id}</Badge>
@@ -1115,7 +1115,7 @@ export default function Dashboard() {
                   setStockVisible(false);
                   setFee("0");
                   setWhatsappMessage("");
-                  setColor("#1765f3");
+                  setColor("#2563EB");
                   setName("");
                   setSlug("");
                   setPhone("");
@@ -1866,7 +1866,7 @@ export default function Dashboard() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "#09152899",
+            backgroundColor: "#0F294299",
             alignItems: "center",
             justifyContent: "center",
             padding: 20,

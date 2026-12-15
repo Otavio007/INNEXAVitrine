@@ -270,7 +270,7 @@ export function ProductEditor({
       <View
         style={{
           flex: 1,
-          backgroundColor: "#09152899",
+          backgroundColor: "#0F294299",
           alignItems: "center",
           justifyContent: "center",
           padding: 20,

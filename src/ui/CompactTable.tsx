@@ -73,7 +73,7 @@ export function TableIcon({
       <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
         <Path
           d={icons[icon]}
-          stroke={c.primary}
+          stroke={c.accent}
           strokeWidth={1.8}
           fill="none"
           strokeLinecap="round"

@@ -1,3 +1,4 @@
+import { FlowButton as Button, flowButtonStyles } from "../components/ui/flow-button";
 import React, { useState } from "react";
 import {
   Image,
@@ -10,7 +11,7 @@ import {
 import Head from "expo-router/head";
 import { Link } from "expo-router";
 import { useLocale } from "../lib/i18n";
-import { Badge, Button, Card, Row, Txt, useCompact, useTheme } from "./theme";
+import { Badge, Card, Row, Txt, useCompact, useTheme } from "./theme";
 
 const motionStyles = `
 [data-testid^="showcase-phone-"] { transition: transform 220ms ease; }
@@ -20,7 +21,7 @@ const motionStyles = `
 [data-testid^="landing-demo-image-"] { transition: transform 320ms ease; }
 [data-testid^="landing-demo-card-"]:focus-visible,
 [data-testid^="showcase-phone-"]:focus-visible,
-[data-testid="admin-preview-open"]:focus-visible { outline: 2px solid #1765f3; outline-offset: 5px; }
+[data-testid="admin-preview-open"]:focus-visible { outline: 2px solid #2563EB; outline-offset: 5px; }
 @media (hover: hover) and (pointer: fine) {
   [data-testid^="landing-demo-card-"]:hover { transform: translateY(-5px); box-shadow: 0 14px 30px rgba(19,34,59,.09); }
   [data-testid^="landing-demo-card-"]:hover [data-testid^="landing-demo-image-"] { transform: scale(1.045); }
@@ -35,7 +36,7 @@ const motionStyles = `
 export function LandingMotionStyles() {
   return Platform.OS === "web" ? (
     <Head>
-      <style>{motionStyles}</style>
+      <style>{motionStyles + flowButtonStyles}</style>
     </Head>
   ) : null;
 }
@@ -94,7 +95,7 @@ export function LandingPhones() {
                 style={{
                   width: phoneWidth,
                   borderRadius: 27,
-                  backgroundColor: "#13223b",
+                  backgroundColor: "#0F2942",
                   borderWidth: 1,
                   borderColor: "#40516a",
                   padding: 5,
@@ -102,7 +103,7 @@ export function LandingPhones() {
               >
                 <View
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: "#FFFFFF",
                     borderRadius: 22,
                     overflow: "hidden",
                     paddingTop: 14,
@@ -117,7 +118,7 @@ export function LandingPhones() {
                       width: 42,
                       height: 6,
                       borderRadius: 6,
-                      backgroundColor: "#13223b",
+                      backgroundColor: "#0F2942",
                     }}
                   />
                   <Image
@@ -247,7 +248,7 @@ export function LandingAdminPreview() {
       style={{ gap: 20, paddingVertical: 12 }}
       testID="landing-admin-preview"
     >
-      <Txt size={13} bold style={{ color: c.primary }}>
+      <Txt size={13} bold style={{ color: c.accent }}>
         {text.badge}
       </Txt>
       <Row
@@ -279,7 +280,7 @@ export function LandingAdminPreview() {
                 borderWidth: 1,
                 borderColor: "#42526a",
                 borderRadius: 16,
-                backgroundColor: "#142037",
+                backgroundColor: "#1E293B",
                 padding: compact ? 7 : 10,
                 paddingTop: 17,
                 paddingBottom: 24,
@@ -300,7 +301,7 @@ export function LandingAdminPreview() {
                 style={{
                   overflow: "hidden",
                   borderRadius: 5,
-                  backgroundColor: "#f8fafc",
+                  backgroundColor: "#FFFFFF",
                 }}
               >
                 <Image
@@ -313,7 +314,7 @@ export function LandingAdminPreview() {
               <View
                 style={{ position: "absolute", bottom: 5, alignSelf: "center" }}
               >
-                <Txt size={9} style={{ color: "#b9c7dc" }}>
+                <Txt size={9} style={{ color: "#DBEAFE" }}>
                   innexa
                 </Txt>
               </View>
@@ -359,7 +360,7 @@ export function LandingAdminPreview() {
               key={title}
               style={{ alignItems: "flex-start", flexWrap: "nowrap", gap: 12 }}
             >
-              <Txt bold size={12} style={{ color: c.primary, paddingTop: 3 }}>
+              <Txt bold size={12} style={{ color: c.accent, paddingTop: 3 }}>
                 {String(index + 1).padStart(2, "0")}
               </Txt>
               <View style={{ flex: 1, gap: 3 }}>
@@ -384,7 +385,7 @@ export function LandingAdminPreview() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "#07101dcc",
+            backgroundColor: "#0F2942cc",
             alignItems: "center",
             justifyContent: "center",
             padding: compact ? 16 : 32,

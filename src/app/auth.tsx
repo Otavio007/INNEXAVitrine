@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, View, Pressable } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
+  brand,
   useTheme,
   Card,
   Txt,
@@ -168,16 +169,16 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
       >
         <Defs>
           <LinearGradient id="authBlue" x1="0%" y1="0%" x2="100%" y2="80%">
-            <Stop offset="0%" stopColor="#1469ed" />
-            <Stop offset="48%" stopColor="#073b9a" />
-            <Stop offset="78%" stopColor="#041c51" />
-            <Stop offset="100%" stopColor="#01040c" />
+            <Stop offset="0%" stopColor={brand.blue} />
+            <Stop offset="46%" stopColor="#1849A2" />
+            <Stop offset="78%" stopColor={brand.deep} />
+            <Stop offset="100%" stopColor={brand.graphite} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#authBlue)" />
       </Svg>
       <ScrollView
-        style={{ flex: 1, backgroundColor: dark ? "#01092044" : "transparent" }}
+        style={{ flex: 1, backgroundColor: dark ? brand.deep + "44" : "transparent" }}
         contentContainerStyle={{ flexGrow: 1 }}
       >
         <View
@@ -219,7 +220,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                   style={{ color: "#fff", letterSpacing: -1 }}
                 >
                   Vitrine
-                  <Txt size={32} style={{ color: "#86d7ff" }}>
+                  <Txt size={32} style={{ color: brand.pale }}>
                     {" "}
                     Digital
                   </Txt>
@@ -326,7 +327,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                 login
                   ? {
                       width: "100%",
-                      backgroundColor: "#1765f3",
+                      backgroundColor: brand.blue,
                       opacity: busy ? 0.7 : 1,
                     }
                   : undefined

@@ -30,14 +30,22 @@ export function StoreTheme({
     </StoreColors.Provider>
   );
 }
+export const brand = {
+  deep: "#0F2942",
+  blue: "#2563EB",
+  pale: "#DBEAFE",
+  white: "#FFFFFF",
+  graphite: "#1E293B",
+};
 export const colors = {
-  bg: "#f8fafc",
-  surface: "#ffffff",
-  ink: "#13223b",
-  muted: "#69758a",
-  border: "#e7ecf2",
-  primary: "#1765f3",
-  light: "#edf3ff",
+  bg: "#F4F8FF",
+  surface: brand.white,
+  ink: brand.deep,
+  muted: "#46586D",
+  border: brand.pale,
+  primary: brand.blue,
+  accent: brand.blue,
+  light: brand.pale,
   green: "#148266",
   danger: "#b91c1c",
 };
@@ -61,6 +69,7 @@ export function useTheme() {
         bg: palette.background,
         surface: palette.cards,
         primary: palette.buttons,
+        accent: palette.buttons,
         ink: palette.text,
         muted: palette.subtext,
         border: palette.subtext + "30",
@@ -72,12 +81,13 @@ export function useTheme() {
     c: t.dark
       ? {
           ...colors,
-          bg: "#0c1424",
-          surface: "#142037",
-          ink: "#edf3ff",
-          muted: "#a3b1c9",
-          border: "#293950",
-          light: "#1a3156",
+          bg: brand.deep,
+          surface: brand.graphite,
+          ink: brand.white,
+          accent: brand.pale,
+          muted: "#BFCEE1",
+          border: "#405877",
+          light: "#25456A",
         }
       : colors,
   };
@@ -160,7 +170,7 @@ export function Button({
           color: danger
             ? readableOn(colors.danger)
             : secondary
-              ? c.primary
+              ? c.accent
               : readableOn(c.primary),
         }}
       >
@@ -214,7 +224,7 @@ export function Field({
           },
           onDarkBackground && {
             backgroundColor: "#f7f8fa",
-            color: colors.ink,
+            color: brand.graphite,
             borderColor: "#f7f8fa",
           },
           props.style,
@@ -302,7 +312,7 @@ export function Badge({ children }: React.PropsWithChildren) {
         alignSelf: "flex-start",
       }}
     >
-      <Txt size={12} bold style={{ color: c.primary }}>
+      <Txt size={12} bold style={{ color: c.accent }}>
         {children}
       </Txt>
     </View>

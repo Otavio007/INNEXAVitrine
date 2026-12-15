@@ -1,3 +1,4 @@
+import { FlowButton } from "../components/ui/flow-button";
 import React from "react";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -13,8 +14,9 @@ export function Header({
   showBrand?: boolean;
 }) {
   const { t, lang, setLang } = useLocale();
-  const { toggle, dark } = useTheme();
+  const { toggle, dark, c } = useTheme();
   const small = useCompact();
+  const Action = showSignup ? FlowButton : Button;
   return (
     <Row
       style={{ justifyContent: "space-between", paddingVertical: 6, gap: 10 }}
@@ -23,7 +25,7 @@ export function Header({
         <Pressable accessibilityRole="link" onPress={() => router.push("/")}>
           <Txt size={small ? 19 : 21} bold>
             innexa
-            <Txt size={small ? 19 : 21} style={{ color: "#1765f3" }}>
+            <Txt size={small ? 19 : 21} style={{ color: c.accent }}>
               {" "}
               vitrine
             </Txt>
@@ -54,14 +56,14 @@ export function Header({
           </Txt>
         </Pressable>
         {!small && showLogin && (
-          <Button secondary onPress={() => router.push("/auth")}>
+          <Action secondary onPress={() => router.push("/auth")}>
             {t.login}
-          </Button>
+          </Action>
         )}
         {showSignup && (
-          <Button onPress={() => router.push("/signup")}>
+          <Action onPress={() => router.push("/signup")}>
             {small ? t.start.split(" ")[0] : t.start}
-          </Button>
+          </Action>
         )}
       </Row>
     </Row>

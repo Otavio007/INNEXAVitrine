@@ -1,10 +1,11 @@
+import { FlowButton as Button } from "../components/ui/flow-button";
 import React from "react";
 import { Image, Linking, View } from "react-native";
 import { router } from "expo-router";
 import { useLocale } from "../lib/i18n";
 import { demoShops } from "../data/demo";
 import { whatsappLink } from "../domain/commerce";
-import { Badge, Button, Card, Row, Txt, useTheme } from "./theme";
+import { Badge, Card, Row, Txt, useTheme } from "./theme";
 
 const content = {
   pt: {
@@ -37,9 +38,6 @@ const content = {
       "Receba a seleção de produtos organizada para o atendimento.",
     ],
     retailCta: "Explorar catálogo de loja",
-    flow: "Com carrinho habilitado, a solicitação é registrada no painel antes de abrir o WhatsApp. O estabelecimento confirma os pedidos; o pagamento dos produtos é combinado no atendimento.",
-    plans:
-      "Os recursos disponíveis variam conforme o plano e a configuração da loja. Nas demonstrações, nenhum pedido real é enviado.",
     integrationBadge: "PROJETOS DE INTEGRAÇÃO",
     integrationTitle:
       "Já usa um sistema de gestão? Vamos avaliar a integração.",
@@ -81,9 +79,6 @@ const content = {
       "Receive an organised product selection to continue the conversation.",
     ],
     retailCta: "Explore the shop catalogue",
-    flow: "With the basket enabled, requests are saved in the dashboard before WhatsApp opens. The business confirms orders; payment for products is arranged during the conversation.",
-    plans:
-      "Features depend on your plan and shop settings. Demonstrations do not send real orders.",
     integrationBadge: "INTEGRATION PROJECTS",
     integrationTitle:
       "Already use a management system? Let’s assess an integration.",
@@ -124,9 +119,6 @@ const content = {
       "Recibe la selección de productos organizada para continuar la atención.",
     ],
     retailCta: "Explorar el catálogo de tienda",
-    flow: "Con el carrito habilitado, la solicitud se guarda en el panel antes de abrir WhatsApp. El negocio confirma los pedidos; el pago de los productos se acuerda durante la atención.",
-    plans:
-      "Las funciones dependen del plan y de la configuración. Las demostraciones no envían pedidos reales.",
     integrationBadge: "PROYECTOS DE INTEGRACIÓN",
     integrationTitle:
       "¿Ya usas un sistema de gestión? Evaluemos una integración.",
@@ -166,7 +158,7 @@ export function LandingUseCases() {
   ];
   return (
     <View style={{ gap: 20, paddingVertical: 12 }} testID="landing-use-cases">
-      <Txt size={13} bold style={{ color: c.primary }}>
+      <Txt size={13} bold style={{ color: c.accent }}>
         {copy.eyebrow}
       </Txt>
       <Txt size={30} bold>
@@ -219,10 +211,6 @@ export function LandingUseCases() {
           </Card>
         ))}
       </Row>
-      <Txt size={14}>{copy.flow}</Txt>
-      <Txt size={12} muted>
-        {copy.plans}
-      </Txt>
     </View>
   );
 }

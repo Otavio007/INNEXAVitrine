@@ -65,7 +65,7 @@ export function OrderEditor({
       <View
         style={{
           flex: 1,
-          backgroundColor: "#091528aa",
+          backgroundColor: "#0F2942aa",
           padding: 20,
           alignItems: "center",
           justifyContent: "center",

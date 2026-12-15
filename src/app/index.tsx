@@ -1,3 +1,4 @@
+import { FlowButton as Button } from "../components/ui/flow-button";
 import React, { useRef } from "react";
 import { LegalLinks } from "../ui/LegalLinks";
 import { FloatingWhatsApp } from "../ui/FloatingWhatsApp";
@@ -14,7 +15,6 @@ import {
   Page,
   Row,
   Txt,
-  Button,
   Card,
   Badge,
   useCompact,
@@ -101,7 +101,7 @@ export default function Landing() {
             </Txt>
             <Row>
               <Button onPress={() => router.push("/signup")}>
-                {t.start} ↗
+                {t.start}
               </Button>
               <Button secondary onPress={showUseCases}>
                 {t.demo}
@@ -212,14 +212,14 @@ export default function Landing() {
                       </Txt>
                       <Txt muted>{t.demoLabel}</Txt>
                       <Row style={{ justifyContent: "space-between" }}>
-                        <Txt bold size={13} style={{ color: c.primary }}>
+                        <Txt bold size={13} style={{ color: c.accent }}>
                           {lang === "pt"
                             ? "Explorar demonstração"
                             : lang === "es"
                               ? "Explorar demostración"
                               : "Explore demo"}
                         </Txt>
-                        <Txt size={18} style={{ color: c.primary }}>
+                        <Txt size={18} style={{ color: c.accent }}>
                           ↗
                         </Txt>
                       </Row>

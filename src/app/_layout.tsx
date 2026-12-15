@@ -2,7 +2,7 @@ import React from "react";
 import { EssentialStorageNotice } from "../ui/EssentialStorageNotice";
 import { Stack } from "expo-router";
 import Head from "expo-router/head";
-import { ThemeProvider } from "../ui/theme";
+import { colors, ThemeProvider } from "../ui/theme";
 import { LocaleProvider } from "../lib/i18n";
 export { ErrorBoundary } from "expo-router";
 export default function Layout() {
@@ -21,7 +21,7 @@ export default function Layout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: "#f5f7fb" },
+              contentStyle: { backgroundColor: colors.bg },
             }}
           />
           <EssentialStorageNotice />
