@@ -1,3 +1,4 @@
+import { SignupButton } from "../components/ui/button-5";
 import { FlowButton } from "../components/ui/flow-button";
 import React from "react";
 import { router } from "expo-router";
@@ -61,9 +62,9 @@ export function Header({
           </Action>
         )}
         {showSignup && (
-          <Action onPress={() => router.push("/signup")}>
+          <SignupButton onPress={() => router.push("/signup")}>
             {small ? t.start.split(" ")[0] : t.start}
-          </Action>
+          </SignupButton>
         )}
       </Row>
     </Row>

@@ -1,3 +1,4 @@
+import { SignupButton } from "../components/ui/button-5";
 import { FlowButton as Button } from "../components/ui/flow-button";
 import React, { useRef } from "react";
 import { LegalLinks } from "../ui/LegalLinks";
@@ -100,9 +101,9 @@ export default function Landing() {
               {t.heroText}
             </Txt>
             <Row>
-              <Button onPress={() => router.push("/signup")}>
+              <SignupButton onPress={() => router.push("/signup")}>
                 {t.start}
-              </Button>
+              </SignupButton>
               <Button secondary onPress={showUseCases}>
                 {t.demo}
               </Button>
@@ -166,8 +167,7 @@ export default function Landing() {
                 {planBulletPoints(p, lang).map((v) => (
                   <Txt key={v}>✓ {v}</Txt>
                 ))}
-                <Button
-                  secondary={p.id !== "pro"}
+                <SignupButton
                   onPress={() =>
                     router.push(
                       p.id === "pro" || p.id === "business"
@@ -177,7 +177,7 @@ export default function Landing() {
                   }
                 >
                   {t.start}
-                </Button>
+                </SignupButton>
               </Card>
             ))}
           </Row>

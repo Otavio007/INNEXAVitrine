@@ -1,3 +1,4 @@
+import { signupButtonStyles } from "../components/ui/button-5";
 import { FlowButton as Button, flowButtonStyles } from "../components/ui/flow-button";
 import React, { useState } from "react";
 import {
@@ -36,7 +37,7 @@ const motionStyles = `
 export function LandingMotionStyles() {
   return Platform.OS === "web" ? (
     <Head>
-      <style>{motionStyles + flowButtonStyles}</style>
+      <style>{motionStyles + flowButtonStyles + signupButtonStyles}</style>
     </Head>
   ) : null;
 }
