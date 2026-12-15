@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import { assessPassword } from "../domain/password";
 import { useLocale } from "../lib/i18n";
-import { Button, Field, Row, Txt, useTheme } from "./theme";
+import { Field, Row, Txt, useTheme } from "./theme";
 
 const copy = {
   pt: {
@@ -59,8 +60,9 @@ export function PasswordField({
   const percent = Math.round(progress * 100);
   return (
     <View style={{ gap: 8 }}>
-      <Row style={{ alignItems: "flex-end" }}>
+      <View>
         <Field
+          style={{ paddingRight: 44 }}
           label={label}
           value={value}
           onChangeText={onChangeText}
@@ -70,10 +72,36 @@ export function PasswordField({
           autoCorrect={false}
           spellCheck={false}
         />
-        <Button secondary onPress={() => setVisible(!visible)}>
-          {visible ? labels.hide : labels.show}
-        </Button>
-      </Row>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={visible ? labels.hide : labels.show}
+          onPress={() => setVisible((current) => !current)}
+          style={{
+            position: "absolute",
+            right: 2,
+            bottom: 0,
+            width: 40,
+            height: 40,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Svg
+            width={18}
+            height={18}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={visible ? c.primary : c.muted}
+            strokeWidth={1.7}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <Circle cx={12} cy={12} r={3} />
+            {visible && <Path d="M3 3l18 18" />}
+          </Svg>
+        </Pressable>
+      </View>
       {newPassword && (
         <View style={{ gap: 5 }}>
           <Row style={{ justifyContent: "space-between" }}>
