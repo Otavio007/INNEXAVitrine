@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { LegalLinks } from "../ui/LegalLinks";
 import { router, useLocalSearchParams } from "expo-router";
-import { Image, ScrollView, StyleSheet, View, Pressable } from "react-native";
+import { ScrollView, StyleSheet, View, Pressable } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   useTheme,
   Card,
@@ -44,6 +45,8 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   const { t, lang } = useLocale();
   const compact = useCompact();
   const { c, dark } = useTheme();
+  const login = mode === "login";
+  const FormContainer = login ? View : Card;
   const signupLabel = requestedPlan
     ? lang === "pt"
       ? "Criar conta e continuar"
@@ -157,21 +160,34 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
   }
   return (
     <>
-      <Image
-        source={{ uri: "/media/retail-cover.jpg" }}
-        resizeMode="cover"
-        accessible={false}
-        style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}
-      />
+      <Svg
+        style={StyleSheet.absoluteFill}
+        width="100%"
+        height="100%"
+        pointerEvents="none"
+      >
+        <Defs>
+          <LinearGradient id="authBlue" x1="0%" y1="0%" x2="100%" y2="80%">
+            <Stop offset="0%" stopColor="#1469ed" />
+            <Stop offset="48%" stopColor="#073b9a" />
+            <Stop offset="78%" stopColor="#041c51" />
+            <Stop offset="100%" stopColor="#01040c" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#authBlue)" />
+      </Svg>
       <ScrollView
-        style={{ flex: 1, backgroundColor: dark ? "#06112499" : "#0c21464d" }}
+        style={{ flex: 1, backgroundColor: dark ? "#01092044" : "transparent" }}
         contentContainerStyle={{ flexGrow: 1 }}
       >
         <View
-          style={{ backgroundColor: c.bg + "f5", padding: compact ? 10 : 14 }}
+          style={{
+            backgroundColor: login ? "transparent" : c.bg,
+            padding: compact ? 10 : 14,
+          }}
         >
           <View style={{ width: "100%", maxWidth: 1160, alignSelf: "center" }}>
-            <Header showSignup={false} showLogin={mode !== "login"} />
+            <Header showSignup={false} showLogin={!login} showBrand={!login} />
           </View>
         </View>
         <View
@@ -185,27 +201,39 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             paddingVertical: compact ? 24 : 40,
           }}
         >
-          <Card
+          <FormContainer
             style={{
               padding: compact ? 20 : 28,
               gap: 16,
-              backgroundColor: c.surface + "ed",
-              borderColor: c.surface + "99",
-              boxShadow: "0 12px 40px rgba(6, 17, 36, 0.2)",
             }}
           >
-            <Txt muted size={12}>
-              INNEXA VITRINE
-            </Txt>
-            <Txt size={26} bold style={{ letterSpacing: -0.6 }}>
-              {mode === "signup"
-                ? t.signup
-                : mode === "forgot"
-                  ? t.forgot
-                  : mode === "reset"
-                    ? t.newPassword
-                    : t.login}
-            </Txt>
+            {login ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push("/")}
+                style={{ alignSelf: "center", marginBottom: 8 }}
+              >
+                <Txt
+                  size={32}
+                  bold
+                  style={{ color: "#fff", letterSpacing: -1 }}
+                >
+                  Vitrine
+                  <Txt size={32} style={{ color: "#86d7ff" }}>
+                    {" "}
+                    Digital
+                  </Txt>
+                </Txt>
+              </Pressable>
+            ) : (
+              <Txt size={26} bold style={{ letterSpacing: -0.6 }}>
+                {mode === "signup"
+                  ? t.signup
+                  : mode === "forgot"
+                    ? t.forgot
+                    : t.newPassword}
+              </Txt>
+            )}
             {mode === "signup" && (
               <>
                 {requestedPlan && (
@@ -236,6 +264,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             {mode !== "reset" && (
               <Field
                 label={t.email}
+                onDarkBackground={login}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -282,6 +311,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             )}
             {mode !== "forgot" && (
               <PasswordField
+                onDarkBackground={login}
                 key={mode}
                 label={t.password}
                 value={password}
@@ -292,6 +322,15 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             <Notice message={error} error />
             <Notice message={msg} />
             <Button
+              style={
+                login
+                  ? {
+                      width: "100%",
+                      backgroundColor: "#1765f3",
+                      opacity: busy ? 0.7 : 1,
+                    }
+                  : undefined
+              }
               disabled={
                 busy ||
                 (!email && mode !== "reset") ||
@@ -317,7 +356,9 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                 {copy.privacy}
               </Txt>
             )}
-            <Row>
+            <Row
+              style={login ? { justifyContent: "space-between" } : undefined}
+            >
               {mode === "signup" && (
                 <Txt muted size={12}>
                   {copy.account}
@@ -352,10 +393,10 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                       )
                     }
                   >
-                    <Txt>{t.signup}</Txt>
+                    <Txt style={{ color: "#fff" }}>{t.signup}</Txt>
                   </Pressable>
                   <Pressable onPress={() => setMode("forgot")}>
-                    <Txt muted>{t.forgot}</Txt>
+                    <Txt style={{ color: "#fff" }}>{t.forgot}</Txt>
                   </Pressable>
                 </>
               )}
@@ -363,7 +404,7 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             {!configured && (
               <Notice message="Ambiente de desenvolvimento: configure o Supabase para habilitar cadastro e login." />
             )}
-          </Card>
+          </FormContainer>
         </View>
         <View style={{ backgroundColor: c.bg + "fa", padding: 16 }}>
           <LegalLinks credit />

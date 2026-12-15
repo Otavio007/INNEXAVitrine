@@ -46,11 +46,13 @@ export function PasswordField({
   value,
   onChangeText,
   newPassword,
+  onDarkBackground = false,
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   newPassword: boolean;
+  onDarkBackground?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   const { lang } = useLocale();
@@ -62,6 +64,7 @@ export function PasswordField({
     <View style={{ gap: 8 }}>
       <View>
         <Field
+          onDarkBackground={onDarkBackground}
           style={{ paddingRight: 44 }}
           label={label}
           value={value}
@@ -91,7 +94,9 @@ export function PasswordField({
             height={18}
             viewBox="0 0 24 24"
             fill="none"
-            stroke={visible ? c.primary : c.muted}
+            stroke={
+              visible ? c.primary : onDarkBackground ? "#53647c" : c.muted
+            }
             strokeWidth={1.7}
             strokeLinecap="round"
             strokeLinejoin="round"

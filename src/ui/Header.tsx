@@ -6,9 +6,11 @@ import { useLocale } from "../lib/i18n";
 export function Header({
   showSignup = true,
   showLogin = true,
+  showBrand = true,
 }: {
   showSignup?: boolean;
   showLogin?: boolean;
+  showBrand?: boolean;
 }) {
   const { t, lang, setLang } = useLocale();
   const { toggle, dark } = useTheme();
@@ -17,15 +19,19 @@ export function Header({
     <Row
       style={{ justifyContent: "space-between", paddingVertical: 6, gap: 10 }}
     >
-      <Pressable accessibilityRole="link" onPress={() => router.push("/")}>
-        <Txt size={small ? 19 : 21} bold>
-          innexa
-          <Txt size={small ? 19 : 21} style={{ color: "#1765f3" }}>
-            {" "}
-            vitrine
+      {showBrand ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push("/")}>
+          <Txt size={small ? 19 : 21} bold>
+            innexa
+            <Txt size={small ? 19 : 21} style={{ color: "#1765f3" }}>
+              {" "}
+              vitrine
+            </Txt>
           </Txt>
-        </Txt>
-      </Pressable>
+        </Pressable>
+      ) : (
+        <View />
+      )}
       <Row>
         <Pressable
           accessibilityRole="button"
@@ -34,7 +40,7 @@ export function Header({
             setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
           }
         >
-          <Txt bold size={12}>
+          <Txt bold size={12} style={showBrand ? undefined : { color: "#fff" }}>
             {lang.toUpperCase()} ↻
           </Txt>
         </Pressable>
@@ -43,7 +49,9 @@ export function Header({
           accessibilityLabel="Toggle theme"
           onPress={toggle}
         >
-          <Txt>{dark ? "☀" : "◐"}</Txt>
+          <Txt style={showBrand ? undefined : { color: "#fff" }}>
+            {dark ? "☀" : "◐"}
+          </Txt>
         </Pressable>
         {!small && showLogin && (
           <Button secondary onPress={() => router.push("/auth")}>

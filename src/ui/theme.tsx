@@ -171,8 +171,12 @@ export function Button({
 }
 export function Field({
   label,
+  onDarkBackground = false,
   ...props
-}: React.ComponentProps<typeof TextInput> & { label: string }) {
+}: React.ComponentProps<typeof TextInput> & {
+  label: string;
+  onDarkBackground?: boolean;
+}) {
   const { c } = useTheme();
   return (
     <View
@@ -184,7 +188,11 @@ export function Field({
         maxWidth: "100%",
       }}
     >
-      <Txt size={12} bold>
+      <Txt
+        size={12}
+        bold
+        style={onDarkBackground ? { color: "#fff" } : undefined}
+      >
         {label}
       </Txt>
       <TextInput
@@ -203,6 +211,11 @@ export function Field({
             fontSize: 16,
             minHeight: 40,
             width: "100%",
+          },
+          onDarkBackground && {
+            backgroundColor: "#f7f8fa",
+            color: colors.ink,
+            borderColor: "#f7f8fa",
           },
           props.style,
         ]}
