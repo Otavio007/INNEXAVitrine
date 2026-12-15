@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 const pt = {
   home: "Início",
   features: "Recursos",
@@ -240,6 +240,14 @@ const es: typeof pt = {
   viewStore: "Ver catálogo",
 };
 const dictionaries = { pt, en, es };
+export type Language = keyof typeof dictionaries;
+export function browserLanguage(languages: readonly string[]): Language {
+  for (const tag of languages) {
+    const code = tag.toLowerCase().split(/[-_]/)[0];
+    if (code === "en" || code === "es" || code === "pt") return code;
+  }
+  return "pt";
+}
 const Context = createContext({
   lang: "pt" as keyof typeof dictionaries,
   setLang: (_l: keyof typeof dictionaries) => {},
@@ -247,9 +255,38 @@ const Context = createContext({
 });
 export function LocaleProvider({
   children,
-  initialLanguage = "pt",
+  initialLanguage,
 }: React.PropsWithChildren<{ initialLanguage?: keyof typeof dictionaries }>) {
-  const [lang, setLang] = useState<keyof typeof dictionaries>(initialLanguage);
+  const [lang, update] = useState<Language>(initialLanguage ?? "pt");
+  useEffect(() => {
+    if (initialLanguage || typeof window === "undefined") return;
+    const detect = () => {
+      let saved;
+      try {
+        saved = window.localStorage.getItem("innexa.language");
+      } catch {}
+      update(
+        saved === "pt" || saved === "es" || saved === "en"
+          ? saved
+          : browserLanguage(
+              navigator.languages?.length
+                ? navigator.languages
+                : [navigator.language || "pt"],
+            ),
+      );
+    };
+    detect();
+    window.addEventListener("languagechange", detect);
+    return () => window.removeEventListener("languagechange", detect);
+  }, [initialLanguage]);
+  function setLang(next: Language) {
+    update(next);
+    if (!initialLanguage && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("innexa.language", next);
+      } catch {}
+    }
+  }
   return (
     <Context.Provider value={{ lang, setLang, t: dictionaries[lang] }}>
       {children}
@@ -257,3 +294,16 @@ export function LocaleProvider({
   );
 }
 export const useLocale = () => useContext(Context);
+
+export function PanelLocale({
+  language,
+  children,
+}: React.PropsWithChildren<{ language?: Language }>) {
+  const site = useLocale();
+  const lang = language ?? site.lang;
+  return (
+    <Context.Provider value={{ ...site, lang, t: dictionaries[lang] }}>
+      {children}
+    </Context.Provider>
+  );
+}

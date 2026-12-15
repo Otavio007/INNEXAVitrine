@@ -35,6 +35,7 @@ import {
   type Product,
   type CartLine,
 } from "../../domain/commerce";
+import { localiseDemo, orderError } from "../../data/demoLocale";
 import type { Shop } from "../../data/demo";
 import { paletteFor, readableOn } from "../../domain/appearance";
 import { StoreProducts } from "../../ui/StoreProducts";
@@ -59,15 +60,26 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 export default function StoreRoute() {
   const { shop } = useLoaderData<typeof loader>();
+  const { lang } = useLocale();
   if (!shop)
     return (
       <Page>
         <Txt size={30} bold>
-          Vitrine indisponível
+          {lang === "pt"
+            ? "Vitrine indisponível"
+            : lang === "en"
+              ? "Store unavailable"
+              : "Tienda no disponible"}
         </Txt>
         <Button onPress={() => router.push("/")}>INNEXA Vitrine</Button>
       </Page>
     );
+  const storefront = (
+    <StoreTheme palette={paletteFor(shop.palette, shop.color)}>
+      <Storefront key={shop.id} shop={localiseDemo(shop, lang)} />
+    </StoreTheme>
+  );
+  if (shop.demo) return storefront;
   return (
     <LocaleProvider
       key={shop.id}
@@ -75,9 +87,7 @@ export default function StoreRoute() {
         shop.locale === "en" ? "en" : shop.locale === "es" ? "es" : "pt"
       }
     >
-      <StoreTheme palette={paletteFor(shop.palette, shop.color)}>
-        <Storefront shop={shop} />
-      </StoreTheme>
+      {storefront}
     </LocaleProvider>
   );
 }
@@ -89,7 +99,8 @@ function Storefront({ shop }: { shop: Shop }) {
   const cartEnabled = shop.cartEnabled !== false;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [selected, setSelected] = useState<Product | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = shop.products.find((p) => p.id === selectedId);
   const [quantity, setQuantity] = useState("1");
   const [photoIndex, setPhotoIndex] = useState(0);
   const [variant, setVariant] = useState("");
@@ -119,6 +130,14 @@ function Storefront({ shop }: { shop: Shop }) {
         body: JSON.stringify({ storeId: shop.id, event: "store_view" }),
       }).catch(() => {});
   }, [shop.id]);
+  useEffect(() => {
+    if (shop.demo) {
+      setCategory("");
+      setSearch("");
+      setError("");
+      setNotice("");
+    }
+  }, [lang, shop.demo]);
   const categories = [...new Set(shop.products.map((p) => p.category))];
   const visible = shop.products.filter(
     (p) =>
@@ -141,7 +160,7 @@ function Storefront({ shop }: { shop: Shop }) {
           productId: p.id,
         }),
       }).catch(() => {});
-    setSelected(p);
+    setSelectedId(p.id);
     setPhotoIndex(0);
     setQuantity(String(p.minimum));
     setVariant("");
@@ -177,12 +196,12 @@ function Storefront({ shop }: { shop: Shop }) {
         : [...cart, line];
       quoteCart(shop.products, next);
       setCart(next);
-      setSelected(null);
+      setSelectedId(null);
       setWa("");
       setRequestKey("");
       setNotice("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(orderError((e as Error).message, lang));
     }
   }
   async function submit() {
@@ -193,7 +212,7 @@ function Storefront({ shop }: { shop: Shop }) {
       try {
         validateDiningBuyer(buyer, cpf, tableNumber);
       } catch (e) {
-        setError((e as Error).message);
+        setError(orderError((e as Error).message, lang));
         return;
       }
     } else if (!buyer.trim()) {
@@ -233,7 +252,7 @@ function Storefront({ shop }: { shop: Shop }) {
       setWa(data.whatsappUrl);
       setNotice(t.sent);
     } catch (e) {
-      setError((e as Error).message);
+      setError(orderError((e as Error).message, lang));
     } finally {
       setBusy(false);
     }
@@ -354,7 +373,7 @@ function Storefront({ shop }: { shop: Shop }) {
           transparent
           visible={!!selected}
           animationType="fade"
-          onRequestClose={() => setSelected(null)}
+          onRequestClose={() => setSelectedId(null)}
         >
           <View
             style={{
@@ -379,7 +398,7 @@ function Storefront({ shop }: { shop: Shop }) {
                 <>
                   <Row style={{ justifyContent: "space-between" }}>
                     <Badge>{selected.category}</Badge>
-                    <Button secondary onPress={() => setSelected(null)}>
+                    <Button secondary onPress={() => setSelectedId(null)}>
                       {t.close} ×
                     </Button>
                   </Row>
@@ -632,7 +651,9 @@ function Storefront({ shop }: { shop: Shop }) {
                                 setWa("");
                                 setRequestKey("");
                               } catch (e) {
-                                setError((e as Error).message);
+                                setError(
+                                  orderError((e as Error).message, lang),
+                                );
                               }
                             }}
                           >
@@ -677,7 +698,13 @@ function Storefront({ shop }: { shop: Shop }) {
                   {food ? (
                     <>
                       <Field
-                        label="CPF (obrigatório)"
+                        label={
+                          lang === "pt"
+                            ? "CPF (obrigatório)"
+                            : lang === "en"
+                              ? "CPF (required)"
+                              : "CPF (obligatorio)"
+                        }
                         value={cpf}
                         onChangeText={(v) => {
                           setCpf(formatCpf(v));

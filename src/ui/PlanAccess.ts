@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import { createContext, useContext } from "react";
 
 const features = {
@@ -78,6 +79,7 @@ export function usePlanBlocked(feature: PlanFeature) {
 }
 
 export function usePlanUpgrade(requirement?: PlanRequirement) {
+  const tr = usePanelCopy();
   const access = useContext(PlanAccessContext);
   if (!access || !requirement || !access.current) return null;
   const current = access.current;
@@ -106,11 +108,11 @@ export function usePlanUpgrade(requirement?: PlanRequirement) {
   return {
     message: plan
       ? feature
-        ? features[feature] + " disponível no plano " + plan.name + "."
-        : "Para ampliar esse limite, é necessário o plano " +
+        ? tr(features[feature]) + tr(" disponível no plano ") + plan.name + "."
+        : tr("Para ampliar esse limite, é necessário o plano ") +
           plan.name +
-          " ou outro com capacidade suficiente."
-      : "Nenhum plano disponível atende a esse requisito.",
+          tr(" ou outro com capacidade suficiente.")
+      : tr("Nenhum plano disponível atende a esse requisito."),
     requestOwner: !!plan && !access.canChange,
     onChange:
       plan && access.canChange ? () => access.onChange(plan) : undefined,

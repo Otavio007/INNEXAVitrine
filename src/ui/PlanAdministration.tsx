@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { db, rpc } from "../lib/supabase";
 import { Card, Txt, Row, Field, Button, Notice } from "./theme";
@@ -13,6 +14,7 @@ const featureNames: Record<string, string> = {
   advanced_reports: "Relatórios avançados",
 };
 export function PlanAdministration() {
+  const tr = usePanelCopy();
   const [plans, setPlans] = useState<Data[]>([]);
   const [selected, setSelected] = useState<Data | null>(null);
   const [features, setFeatures] = useState<Data[]>([]);
@@ -57,7 +59,7 @@ export function PlanAdministration() {
         !Number.isFinite(storage) ||
         storage <= 0
       )
-        throw new Error("Confira preço e armazenamento.");
+        throw new Error(tr("Confira preço e armazenamento."));
       await rpc("save_platform_plan", {
         target: selected.id,
         data: {
@@ -70,7 +72,9 @@ export function PlanAdministration() {
       await load();
       setSelected(null);
       setNotice(
-        "Plano atualizado. Contratos existentes no provedor não foram reajustados automaticamente.",
+        tr(
+          "Plano atualizado. Contratos existentes no provedor não foram reajustados automaticamente.",
+        ),
       );
     } catch (e) {
       setError((e as Error).message);
@@ -81,11 +85,12 @@ export function PlanAdministration() {
   return (
     <Card>
       <Txt size={24} bold>
-        Planos e limites
+        {tr("Planos e limites")}
       </Txt>
       <Txt muted>
-        Os limites valem por assinatura. Alterações de preço aqui não modificam
-        automaticamente a recorrência já contratada no Mercado Pago.
+        {tr(
+          "Os limites valem por assinatura. Alterações de preço aqui não modificam automaticamente a recorrência já contratada no Mercado Pago.",
+        )}
       </Txt>
       <Row>
         {plans.map((p) => (
@@ -101,30 +106,30 @@ export function PlanAdministration() {
       {selected && (
         <>
           <Field
-            label="Nome do plano"
+            label={tr("Nome do plano")}
             value={selected.name}
             onChangeText={(v) => field("name", v)}
           />
           <Row>
             <Field
-              label="Preço mensal (R$)"
+              label={tr("Preço mensal (R$)")}
               value={selected.price}
               onChangeText={(v) => field("price", v)}
               keyboardType="decimal-pad"
             />
             <Field
-              label="Armazenamento (MB)"
+              label={tr("Armazenamento (MB)")}
               value={selected.storage_mb}
               onChangeText={(v) => field("storage_mb", v)}
               keyboardType="number-pad"
             />
           </Row>
           {[
-            ["stores_limit", "Lojas"],
-            ["products_limit", "Produtos"],
-            ["photos_limit", "Fotos por produto"],
-            ["variants_limit", "Combinações por produto"],
-            ["users_limit", "Usuários incluindo proprietário"],
+            ["stores_limit", tr("Lojas")],
+            ["products_limit", tr("Produtos")],
+            ["photos_limit", tr("Fotos por produto")],
+            ["variants_limit", tr("Combinações por produto")],
+            ["users_limit", tr("Usuários incluindo proprietário")],
           ].map(([key, label]) => (
             <Field
               key={key}
@@ -150,7 +155,7 @@ export function PlanAdministration() {
                 }
               >
                 {f.enabled ? "✓ " : ""}
-                {featureNames[f.feature] ?? f.feature}
+                {tr(featureNames[f.feature] ?? f.feature)}
               </Button>
             ))}
           </Row>
@@ -161,11 +166,11 @@ export function PlanAdministration() {
             }
           >
             {selected.active
-              ? "✓ Disponível para contratação"
-              : "Oculto para novas contratações"}
+              ? tr("✓ Disponível para contratação")
+              : tr("Oculto para novas contratações")}
           </Button>
           <Button disabled={busy} onPress={save}>
-            Salvar plano
+            {tr("Salvar plano")}
           </Button>
         </>
       )}

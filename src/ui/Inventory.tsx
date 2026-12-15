@@ -1,3 +1,5 @@
+import { useLocale } from "../lib/i18n";
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { rpc } from "../lib/supabase";
@@ -52,12 +54,16 @@ const reasonLabels: Record<string, string> = {
   variant_adjustment: "Ajuste de variação no cadastro",
 };
 
-function balanceLabel(item: Product, stock: number | null) {
-  if (item.stock_mode === "untracked") return "Sem controle";
-  if (stock === null) return "Variação não vinculada nesta loja";
-  if (stock <= 0) return stock + " un. · Esgotado";
-  if (stock <= item.low_stock) return stock + " un. · Estoque baixo";
-  return stock + " un.";
+function balanceLabel(
+  tr: ReturnType<typeof usePanelCopy>,
+  item: Product,
+  stock: number | null,
+) {
+  if (item.stock_mode === "untracked") return tr("Sem controle");
+  if (stock === null) return tr("Variação não vinculada nesta loja");
+  if (stock <= 0) return stock + tr(" un. · Esgotado");
+  if (stock <= item.low_stock) return stock + tr(" un. · Estoque baixo");
+  return stock + tr(" un.");
 }
 
 function Adjustment({
@@ -69,6 +75,7 @@ function Adjustment({
   close: () => void;
   refresh: () => void;
 }) {
+  const tr = usePanelCopy();
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,14 +113,14 @@ function Adjustment({
     <View style={{ gap: 8 }}>
       <Row>
         <Field
-          label="Quantidade (+ entrada / − saída)"
+          label={tr("Quantidade (+ entrada / − saída)")}
           value={delta}
           onChangeText={setDelta}
           keyboardType="numbers-and-punctuation"
           editable={!busy}
         />
         <Field
-          label="Motivo"
+          label={tr("Motivo")}
           value={reason}
           onChangeText={setReason}
           maxLength={500}
@@ -123,10 +130,10 @@ function Adjustment({
       <Notice message={error} error />
       <Row>
         <Button disabled={!valid || busy} onPress={save}>
-          {busy ? "Salvando…" : "Salvar ajuste"}
+          {busy ? tr("Salvando…") : tr("Salvar ajuste")}
         </Button>
         <Button secondary disabled={busy} onPress={close}>
-          Voltar
+          {tr("Voltar")}
         </Button>
       </Row>
     </View>
@@ -134,6 +141,8 @@ function Adjustment({
 }
 
 function History({ target, close }: { target: Target; close: () => void }) {
+  const { lang } = useLocale();
+  const tr = usePanelCopy();
   const [manual, setManual] = useState(false);
   const [items, setItems] = useState<Movement[]>([]);
   const [more, setMore] = useState(false);
@@ -178,17 +187,17 @@ function History({ target, close }: { target: Target; close: () => void }) {
           disabled={busy}
           onPress={() => changeFilter(false)}
         >
-          Todos
+          {tr("Todos")}
         </Button>
         <Button
           secondary={!manual}
           disabled={busy}
           onPress={() => changeFilter(true)}
         >
-          Só ajustes manuais
+          {tr("Só ajustes manuais")}
         </Button>
         <Button secondary onPress={close}>
-          Fechar histórico
+          {tr("Fechar histórico")}
         </Button>
       </Row>
       <Notice message={error} error />
@@ -196,28 +205,36 @@ function History({ target, close }: { target: Target; close: () => void }) {
         <View key={item.id} style={{ gap: 3 }}>
           <Txt bold>
             {item.delta > 0 ? "+" : ""}
-            {item.delta} un. · {reasonLabels[item.reason] ?? item.reason}
+            {item.delta} {tr("un. ·")}{" "}
+            {reasonLabels[item.reason]
+              ? tr(reasonLabels[item.reason])
+              : item.reason}
           </Txt>
           <Txt muted size={12}>
-            {new Date(item.created_at).toLocaleString("pt-BR")} ·{" "}
-            {item.actor ?? "Responsável indisponível"}
+            {new Date(item.created_at).toLocaleString(
+              lang === "pt" ? "pt-BR" : lang,
+            )}{" "}
+            · {item.actor ?? tr("Responsável indisponível")}
             {item.variant_name ? " · " + item.variant_name : ""}
-            {item.order_reference ? " · Pedido " + item.order_reference : ""}
+            {item.order_reference
+              ? tr(" · Pedido ") + item.order_reference
+              : ""}
           </Txt>
           {item.balance_before !== null && item.balance_after !== null ? (
             <Txt size={12}>
-              Saldo de {item.balance_before} para {item.balance_after} un.
+              {tr("Saldo de")} {item.balance_before} {tr("para")}{" "}
+              {item.balance_after} {tr("un.")}
             </Txt>
           ) : (
             <Txt muted size={12}>
-              Registro sem saldos anterior e posterior.
+              {tr("Registro sem saldos anterior e posterior.")}
             </Txt>
           )}
         </View>
       ))}
-      {busy && <Txt muted>Carregando histórico…</Txt>}
+      {busy && <Txt muted>{tr("Carregando histórico…")}</Txt>}
       {!busy && !error && !items.length && (
-        <Txt muted>Nenhum movimento encontrado.</Txt>
+        <Txt muted>{tr("Nenhum movimento encontrado.")}</Txt>
       )}
       {more && (
         <Button
@@ -225,12 +242,12 @@ function History({ target, close }: { target: Target; close: () => void }) {
           disabled={busy}
           onPress={() => load(manual, items.at(-1))}
         >
-          Ver mais
+          {tr("Ver mais")}
         </Button>
       )}
       {error && !more && (
         <Button secondary onPress={() => load(manual)}>
-          Tentar novamente
+          {tr("Tentar novamente")}
         </Button>
       )}
     </View>
@@ -238,6 +255,7 @@ function History({ target, close }: { target: Target; close: () => void }) {
 }
 
 export function Sales({ store, refresh }: { store: string; refresh: number }) {
+  const tr = usePanelCopy();
   const [days, setDays] = useState(30);
   const [sales, setSales] = useState<Sale[]>([]);
   const [busy, setBusy] = useState(true);
@@ -274,10 +292,10 @@ export function Sales({ store, refresh }: { store: string; refresh: number }) {
   return (
     <Card>
       <Txt bold size={19}>
-        Mais vendidos
+        {tr("Mais vendidos")}
       </Txt>
       <Txt muted>
-        Até 20 produtos por unidades vendidas, pela data de confirmação.
+        {tr("Até 20 produtos por unidades vendidas, pela data de confirmação.")}
       </Txt>
       <Row>
         {[7, 30, 90].map((value) => (
@@ -286,14 +304,14 @@ export function Sales({ store, refresh }: { store: string; refresh: number }) {
             secondary={value !== days}
             onPress={() => setDays(value)}
           >
-            {value} dias
+            {value} {tr("dias")}
           </Button>
         ))}
       </Row>
       <Notice message={error} error />
-      {busy && <Txt muted>Carregando vendas…</Txt>}
+      {busy && <Txt muted>{tr("Carregando vendas…")}</Txt>}
       {!busy && !error && !sales.length && (
-        <Txt muted>Nenhuma venda no período.</Txt>
+        <Txt muted>{tr("Nenhuma venda no período.")}</Txt>
       )}
       {sales.map((item) => (
         <Row key={item.product_id} style={{ justifyContent: "space-between" }}>
@@ -301,11 +319,13 @@ export function Sales({ store, refresh }: { store: string; refresh: number }) {
             <Txt>{item.name}</Txt>
             {item.variants.map((variant) => (
               <Txt muted size={12} key={variant.id}>
-                {variant.name} · {variant.units} un.
+                {variant.name} · {variant.units} {tr("un.")}
               </Txt>
             ))}
           </View>
-          <Txt bold>{item.units} un.</Txt>
+          <Txt bold>
+            {item.units} {tr("un.")}
+          </Txt>
         </Row>
       ))}
     </Card>
@@ -332,6 +352,7 @@ function BulkStock({
   onClose: () => void;
   onSaved: (count: number) => void;
 }) {
+  const tr = usePanelCopy();
   const [changes, setChanges] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [search, setSearch] = useState("");
@@ -386,7 +407,7 @@ function BulkStock({
       })
     ) {
       setError(
-        "Informe uma quantidade inteira válida para cada saldo alterado.",
+        tr("Informe uma quantidade inteira válida para cada saldo alterado."),
       );
       return;
     }
@@ -414,24 +435,25 @@ function BulkStock({
   return (
     <View style={{ gap: 10 }}>
       <Txt muted>
-        Informe o saldo final de cada item. O motivo será registrado no
-        histórico de todos os ajustes.
+        {tr(
+          "Informe o saldo final de cada item. O motivo será registrado no histórico de todos os ajustes.",
+        )}
       </Txt>
       <Field
-        label="Buscar item ou variação"
+        label={tr("Buscar item ou variação")}
         value={search}
         onChangeText={setSearch}
       />
       <View>
         <TableRow heading>
           <Txt bold size={12} style={{ flex: 1 }}>
-            Produto / variação
+            {tr("Produto / variação")}
           </Txt>
           <Txt bold size={12} style={{ width: 45, textAlign: "right" }}>
-            Atual
+            {tr("Atual")}
           </Txt>
           <Txt bold size={12} style={{ width: 72, textAlign: "right" }}>
-            Novo saldo
+            {tr("Novo saldo")}
           </Txt>
         </TableRow>
         {rows
@@ -459,7 +481,7 @@ function BulkStock({
                 </Txt>
                 <StockQuantityInput
                   accessibilityLabel={
-                    "Novo saldo de " +
+                    tr("Novo saldo de ") +
                     row.productName +
                     (row.variant ? " · " + row.label : "")
                   }
@@ -476,9 +498,9 @@ function BulkStock({
       </View>
       {!rows.some((row) =>
         (row.productName + " " + row.label).toLocaleLowerCase().includes(term),
-      ) && <Txt muted>Nenhum item de estoque encontrado.</Txt>}
+      ) && <Txt muted>{tr("Nenhum item de estoque encontrado.")}</Txt>}
       <Field
-        label="Motivo dos ajustes"
+        label={tr("Motivo dos ajustes")}
         value={reason}
         onChangeText={setReason}
         maxLength={500}
@@ -490,10 +512,10 @@ function BulkStock({
           disabled={busy || !edited.length || reason.trim().length < 3}
           onPress={save}
         >
-          {busy ? "Salvando…" : "Salvar saldos (" + edited.length + ")"}
+          {busy ? tr("Salvando…") : tr("Salvar saldos (") + edited.length + ")"}
         </Button>
         <Button secondary disabled={busy} onPress={onClose}>
-          Cancelar edição
+          {tr("Cancelar edição")}
         </Button>
       </Row>
     </View>
@@ -511,6 +533,7 @@ export function InventoryPanel({
   canAccessStock: boolean;
   onAdjusted: () => void;
 }) {
+  const tr = usePanelCopy();
   const [summary, setSummary] = useState<InventoryData | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(true);
@@ -566,8 +589,8 @@ export function InventoryPanel({
     const balance =
       group && product.stock_mode !== "untracked"
         ? product.variants.length +
-          (product.variants.length === 1 ? " variação" : " variações")
-        : balanceLabel(product, variant ? variant.stock : product.stock);
+          (product.variants.length === 1 ? tr(" variação") : tr(" variações"))
+        : balanceLabel(tr, product, variant ? variant.stock : product.stock);
 
     function toggleAction(type: "adjust" | "history") {
       setStatus("");
@@ -590,7 +613,8 @@ export function InventoryPanel({
               <TableIcon
                 icon={expandedProduct ? "collapse" : "expand"}
                 label={
-                  (expandedProduct ? "Recolher " : "Expandir ") + product.name
+                  (expandedProduct ? tr("Recolher ") : tr("Expandir ")) +
+                  product.name
                 }
                 expanded={expandedProduct}
                 onPress={() =>
@@ -619,7 +643,7 @@ export function InventoryPanel({
             <Txt size={12}>{balance}</Txt>
             {group && product.stock_mode !== "untracked" && lowVariants > 0 && (
               <Txt size={11} muted>
-                {lowVariants} em alerta
+                {lowVariants} {tr("em alerta")}
               </Txt>
             )}
           </View>
@@ -634,14 +658,14 @@ export function InventoryPanel({
               {canAdjust && (
                 <TableIcon
                   icon="edit"
-                  label={"Ajustar estoque de " + accessibleTitle}
+                  label={tr("Ajustar estoque de ") + accessibleTitle}
                   disabled={busy}
                   onPress={() => toggleAction("adjust")}
                 />
               )}
               <TableIcon
                 icon="history"
-                label={"Histórico de " + accessibleTitle}
+                label={tr("Histórico de ") + accessibleTitle}
                 onPress={() => toggleAction("history")}
               />
             </View>
@@ -654,7 +678,7 @@ export function InventoryPanel({
                 target={target}
                 close={() => setAction(null)}
                 refresh={() => {
-                  setStatus("Ajuste registrado.");
+                  setStatus(tr("Ajuste registrado."));
                   setRefresh((value) => value + 1);
                   onAdjusted();
                 }}
@@ -677,10 +701,10 @@ export function InventoryPanel({
     return (
       <View style={{ gap: 8 }}>
         <Notice message={error} error />
-        {busy && <Txt muted>Carregando inventário…</Txt>}
+        {busy && <Txt muted>{tr("Carregando inventário…")}</Txt>}
         {error && (
           <Button secondary onPress={() => setRefresh((value) => value + 1)}>
-            Tentar novamente
+            {tr("Tentar novamente")}
           </Button>
         )}
       </View>
@@ -688,7 +712,9 @@ export function InventoryPanel({
   if (!canAccessStock && !canAccessReports)
     return (
       <Notice
-        message="Você não tem permissão para consultar o inventário desta loja."
+        message={tr(
+          "Você não tem permissão para consultar o inventário desta loja.",
+        )}
         error
       />
     );
@@ -718,7 +744,7 @@ export function InventoryPanel({
             style={{ justifyContent: "space-between", alignItems: "center" }}
           >
             <Txt bold size={19}>
-              Estoque da loja
+              {tr("Estoque da loja")}
             </Txt>
             <Row style={{ gap: 6 }}>
               {!bulk && summary.can_adjust && (
@@ -730,7 +756,7 @@ export function InventoryPanel({
                     setBulk(true);
                   }}
                 >
-                  Editar em lote
+                  {tr("Editar em lote")}
                 </Button>
               )}
               {!bulk && (
@@ -738,7 +764,7 @@ export function InventoryPanel({
                   secondary={!onlyLow}
                   onPress={() => setOnlyLow(!onlyLow)}
                 >
-                  Estoque baixo
+                  {tr("Estoque baixo")}
                 </Button>
               )}
               <Button
@@ -746,7 +772,7 @@ export function InventoryPanel({
                 disabled={busy || bulk}
                 onPress={() => setRefresh((value) => value + 1)}
               >
-                {busy ? "Atualizando…" : "Atualizar"}
+                {busy ? tr("Atualizando…") : tr("Atualizar")}
               </Button>
             </Row>
           </Row>
@@ -757,7 +783,7 @@ export function InventoryPanel({
               onClose={() => setBulk(false)}
               onSaved={(count) => {
                 setBulk(false);
-                setStatus(count + " saldo(s) atualizado(s).");
+                setStatus(count + tr(" saldo(s) atualizado(s)."));
                 setRefresh((value) => value + 1);
                 onAdjusted();
               }}
@@ -766,7 +792,7 @@ export function InventoryPanel({
             <>
               <Row>
                 <Field
-                  label="Buscar produto, variação ou SKU"
+                  label={tr("Buscar produto, variação ou SKU")}
                   value={search}
                   onChangeText={setSearch}
                 />
@@ -775,10 +801,10 @@ export function InventoryPanel({
               <View>
                 <TableRow heading>
                   <Txt bold size={12} style={{ flex: 1 }}>
-                    Produto
+                    {tr("Produto")}
                   </Txt>
                   <Txt bold size={12} style={{ width: 87 }}>
-                    Saldo
+                    {tr("Saldo")}
                   </Txt>
                   {summary.can_adjust && (
                     <Txt
@@ -786,7 +812,7 @@ export function InventoryPanel({
                       size={12}
                       style={{ width: 68, textAlign: "right" }}
                     >
-                      Ações
+                      {tr("Ações")}
                     </Txt>
                   )}
                 </TableRow>
@@ -798,7 +824,9 @@ export function InventoryPanel({
                   </React.Fragment>
                 ))}
               </View>
-              {!products.length && <Txt muted>Nenhum produto encontrado.</Txt>}
+              {!products.length && (
+                <Txt muted>{tr("Nenhum produto encontrado.")}</Txt>
+              )}
             </>
           )}
         </Card>

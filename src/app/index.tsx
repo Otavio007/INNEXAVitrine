@@ -124,7 +124,13 @@ export default function Landing() {
                   borderWidth: p.id === "pro" ? 2 : 1,
                 }}
               >
-                <Badge>{p.name}</Badge>
+                <Badge>
+                  {p.name === "Gratuito" && lang !== "pt"
+                    ? lang === "en"
+                      ? "Free"
+                      : "Gratis"
+                    : p.name}
+                </Badge>
                 <Txt size={36} bold>
                   {money(p.price)}
                   <Txt muted size={13}>

@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useState } from "react";
 import { Modal, View, ScrollView, Pressable } from "react-native";
 import { rpc } from "../lib/supabase";
@@ -14,6 +15,7 @@ export function OrderEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const tr = usePanelCopy();
   const { c } = useTheme();
   const [lines, setLines] = useState<Data[]>(
     order.order_items.map((i: Data) => ({
@@ -83,30 +85,34 @@ export function OrderEditor({
         >
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold size={23}>
-              Editar {order.reference}
+              {tr("Editar")} {order.reference}
             </Txt>
             <Button secondary onPress={onClose}>
-              Fechar
+              {tr("Fechar")}
             </Button>
           </Row>
-          <Notice message="O total será recalculado com os preços atuais. O estoque será ajustado apenas pela diferença. A alteração ficará no histórico." />
+          <Notice
+            message={tr(
+              "O total será recalculado com os preços atuais. O estoque será ajustado apenas pela diferença. A alteração ficará no histórico.",
+            )}
+          />
           {lines.map((line, index) => {
             const p = products.find((p) => p.id === line.productId);
             return (
               <Card key={line.key}>
                 <Row style={{ justifyContent: "space-between" }}>
-                  <Txt bold>{p?.name ?? "Produto"}</Txt>
+                  <Txt bold>{p?.name ?? tr("Produto")}</Txt>
                   <Button
                     secondary
                     onPress={() =>
                       setLines(lines.filter((_, i) => i !== index))
                     }
                   >
-                    Remover
+                    {tr("Remover")}
                   </Button>
                 </Row>
                 <Field
-                  label="Quantidade"
+                  label={tr("Quantidade")}
                   value={line.quantity}
                   onChangeText={(v) => edit(index, "quantity", v)}
                   keyboardType="number-pad"
@@ -181,7 +187,7 @@ export function OrderEditor({
                   );
                 })}
                 <Field
-                  label="Observações"
+                  label={tr("Observações")}
                   value={line.note}
                   onChangeText={(v) => edit(index, "note", v)}
                 />
@@ -189,12 +195,12 @@ export function OrderEditor({
             );
           })}
           <Button secondary onPress={() => setChoosing(!choosing)}>
-            ＋ Adicionar produto
+            {tr("＋ Adicionar produto")}
           </Button>
           {choosing && (
             <View style={{ gap: 8 }}>
               <Field
-                label="Buscar produto por nome ou SKU"
+                label={tr("Buscar produto por nome ou SKU")}
                 value={search}
                 onChangeText={setSearch}
               />
@@ -203,7 +209,7 @@ export function OrderEditor({
                   <Pressable
                     key={p.id}
                     accessibilityRole="button"
-                    accessibilityLabel={"Adicionar " + p.name}
+                    accessibilityLabel={tr("Adicionar ") + p.name}
                     style={{
                       paddingVertical: 10,
                       borderBottomWidth: 1,
@@ -233,14 +239,14 @@ export function OrderEditor({
                   </Pressable>
                 ))}
                 {!availableProducts.length && (
-                  <Txt muted>Nenhum produto encontrado.</Txt>
+                  <Txt muted>{tr("Nenhum produto encontrado.")}</Txt>
                 )}
               </ScrollView>
             </View>
           )}
           <Notice message={error} error />
           <Button disabled={busy || !lines.length} onPress={save}>
-            {busy ? "Salvando…" : "Confirmar alteração"}
+            {busy ? tr("Salvando…") : tr("Confirmar alteração")}
           </Button>
         </ScrollView>
       </View>

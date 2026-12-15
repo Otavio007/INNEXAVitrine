@@ -1,3 +1,5 @@
+import { useLocale } from "../lib/i18n";
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { Card, Row, Txt, Button, Notice } from "./theme";
 import { rpc } from "../lib/supabase";
@@ -55,6 +57,8 @@ export function Reports({
   currency?: string;
   metrics: readonly OverviewMetric[];
 }) {
+  const { lang } = useLocale();
+  const tr = usePanelCopy();
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -83,16 +87,16 @@ export function Reports({
           report
             ? [
                 ...metrics,
-                ["Acessos à vitrine", report.views],
-                ["Total de solicitações", report.requests],
-                ["Pedidos confirmados", report.confirmed],
+                [tr("Acessos à vitrine"), report.views],
+                [tr("Total de solicitações"), report.requests],
+                [tr("Pedidos confirmados"), report.confirmed],
               ]
             : metrics
         }
       />
       <Row style={{ justifyContent: "flex-end" }}>
         <Button secondary disabled={loading} onPress={load}>
-          {loading ? "Atualizando…" : "Atualizar indicadores"}
+          {loading ? tr("Atualizando…") : tr("Atualizar indicadores")}
         </Button>
       </Row>
       <Notice message={error} error />
@@ -100,7 +104,7 @@ export function Reports({
         <>
           <Card>
             <Txt bold size={22}>
-              Produtos mais visualizados
+              {tr("Produtos mais visualizados")}
             </Txt>
             {report.top_products.length ? (
               report.top_products.map((p) => (
@@ -110,12 +114,14 @@ export function Reports({
                 </Row>
               ))
             ) : (
-              <Txt muted>As visualizações dos produtos aparecerão aqui.</Txt>
+              <Txt muted>
+                {tr("As visualizações dos produtos aparecerão aqui.")}
+              </Txt>
             )}
           </Card>
           <Card>
             <Txt bold size={22}>
-              Alertas de estoque
+              {tr("Alertas de estoque")}
             </Txt>
             {report.low_stock.length ? (
               report.low_stock.map((p) => (
@@ -125,12 +131,12 @@ export function Reports({
                     {p.variant_name ? " · " + p.variant_name : ""}
                   </Txt>
                   <Txt bold>
-                    {p.stock} / alerta {p.low_stock}
+                    {p.stock} {tr("/ alerta")} {p.low_stock}
                   </Txt>
                 </Row>
               ))
             ) : (
-              <Txt muted>Nenhum alerta no momento.</Txt>
+              <Txt muted>{tr("Nenhum alerta no momento.")}</Txt>
             )}
           </Card>
           {!report.advanced && (
@@ -143,26 +149,31 @@ export function Reports({
           {report.advanced && (
             <Card>
               <Txt bold size={22}>
-                Desempenho dos pedidos
+                {tr("Desempenho dos pedidos")}
               </Txt>
               <Txt muted>
-                Valor registrado em pedidos concluídos com preço definido. Não
-                comprova recebimento de pagamento.
+                {tr(
+                  "Valor registrado em pedidos concluídos com preço definido. Não comprova recebimento de pagamento.",
+                )}
               </Txt>
               <Txt bold size={30}>
-                {money(report.advanced.completed_value_cents, currency)}
+                {money(
+                  report.advanced.completed_value_cents,
+                  currency,
+                  lang === "pt" ? "pt-BR" : lang,
+                )}
               </Txt>
               {Object.entries(counts).map(([status, count]) => (
                 <Row key={status} style={{ justifyContent: "space-between" }}>
                   <Txt>
                     {(
                       {
-                        pending: "Pendentes",
-                        confirmed: "Confirmados",
-                        preparing: "Em preparação",
-                        ready: "Prontos",
-                        completed: "Concluídos",
-                        cancelled: "Cancelados",
+                        pending: tr("Pendentes"),
+                        confirmed: tr("Confirmados"),
+                        preparing: tr("Em preparação"),
+                        ready: tr("Prontos"),
+                        completed: tr("Concluídos"),
+                        cancelled: tr("Cancelados"),
                       } as Record<string, string>
                     )[status] ?? status}
                   </Txt>

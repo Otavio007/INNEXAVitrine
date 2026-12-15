@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import { usePlanBlocked } from "./PlanAccess";
 import React, { useState, useEffect } from "react";
 import { Modal, View, ScrollView, Pressable } from "react-native";
@@ -23,6 +24,7 @@ export function ProductEditor({
   onClose: () => void;
   onSaved: (warning?: string) => void;
 }) {
+  const tr = usePanelCopy();
   const { c } = useTheme();
   const stockBlocked = usePlanBlocked("stock");
   const variantsBlocked = usePlanBlocked("variants");
@@ -153,7 +155,7 @@ export function ProductEditor({
   }
   const cents = (v: string) => {
     const n = Number(v.replace(",", "."));
-    if (!Number.isFinite(n) || n < 0) throw new Error("Preço inválido.");
+    if (!Number.isFinite(n) || n < 0) throw new Error(tr("Preço inválido."));
     return Math.round(n * 100);
   };
   async function pick() {
@@ -180,7 +182,7 @@ export function ProductEditor({
     setBusy(true);
     setError("");
     let written = false;
-    let stage = "cadastro";
+    let stage = tr("cadastro");
     try {
       const id = await rpc<string>("save_catalogue_product", {
         org: organization,
@@ -232,12 +234,12 @@ export function ProductEditor({
         },
       });
       written = true;
-      stage = "fotos";
+      stage = tr("fotos");
       const { data: session } = await db().auth.getSession();
       for (const image of photos) {
         const blob = await (await fetch(image.uri)).blob();
         if (blob.size > 2 * 1024 * 1024)
-          throw new Error("Produto salvo. Escolha fotos menores que 2 MB.");
+          throw new Error(tr("Produto salvo. Escolha fotos menores que 2 MB."));
         const form = new FormData();
         form.append("image", blob, image.fileName || "photo.jpg");
         form.append("productId", id);
@@ -248,13 +250,14 @@ export function ProductEditor({
           body: form,
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(`Produto salvo. ${result.error}`);
+        if (!response.ok)
+          throw new Error(`${tr("Produto salvo. ")}${result.error}`);
       }
       onSaved();
     } catch (e) {
       if (written)
         onSaved(
-          `O cadastro foi salvo. A etapa de ${stage} não foi concluída: ${(e as Error).message}. Abra o produto para conferir antes de tentar novamente.`,
+          `${tr("O cadastro foi salvo. A etapa de ")}${stage}${tr(" não foi concluída: ")}${(e as Error).message}${tr(". Abra o produto para conferir antes de tentar novamente.")}`,
         );
       else setError((e as Error).message);
     } finally {
@@ -288,55 +291,59 @@ export function ProductEditor({
         >
           <Row style={{ justifyContent: "space-between" }}>
             <Txt size={27} bold>
-              {product ? "Editar produto" : "Novo produto"}
+              {product ? tr("Editar produto") : tr("Novo produto")}
             </Txt>
             <Button secondary onPress={onClose}>
-              Fechar
+              {tr("Fechar")}
             </Button>
           </Row>
-          <Notice message="Nome, descrição, fotos e opções são compartilhados entre as lojas. Preços e estoque pertencem à loja selecionada." />
-          <Field label="Nome" value={name} onChangeText={setName} />
+          <Notice
+            message={tr(
+              "Nome, descrição, fotos e opções são compartilhados entre as lojas. Preços e estoque pertencem à loja selecionada.",
+            )}
+          />
+          <Field label={tr("Nome")} value={name} onChangeText={setName} />
           <Field
-            label="Descrição"
+            label={tr("Descrição")}
             value={description}
             onChangeText={setDescription}
             multiline
           />
           <Row>
             <Field
-              label="Categoria"
+              label={tr("Categoria")}
               value={category}
               onChangeText={setCategory}
             />
             <Field
-              label="Código interno (SKU)"
+              label={tr("Código interno (SKU)")}
               value={sku}
               onChangeText={setSku}
             />
           </Row>
           <Row>
-            <Field label="Unidade" value={unit} onChangeText={setUnit} />
+            <Field label={tr("Unidade")} value={unit} onChangeText={setUnit} />
             <Field
-              label="Quantidade mínima"
+              label={tr("Quantidade mínima")}
               value={minimum}
               onChangeText={setMinimum}
               keyboardType="number-pad"
             />
           </Row>
           <Field
-            label="Prazo de produção, se houver"
+            label={tr("Prazo de produção, se houver")}
             value={lead}
             onChangeText={setLead}
           />
           <Row>
             <Field
-              label={`Preço (${currency})`}
+              label={`${tr("Preço (")}${currency})`}
               value={price}
               onChangeText={setPrice}
               keyboardType="decimal-pad"
             />
             <Field
-              label={`Preço promocional (${currency}, opcional)`}
+              label={`${tr("Preço promocional (")}${currency}${tr(", opcional)")}`}
               value={sale}
               onChangeText={setSale}
               keyboardType="decimal-pad"
@@ -344,10 +351,10 @@ export function ProductEditor({
           </Row>
           <Row>
             {[
-              ["Sob consulta", inquiry, setInquiry],
-              ["Disponível", available, setAvailable],
-              ["Publicado", published, setPublished],
-              ["Destaque", featured, setFeatured],
+              [tr("Sob consulta"), inquiry, setInquiry],
+              [tr("Disponível"), available, setAvailable],
+              [tr("Publicado"), published, setPublished],
+              [tr("Destaque"), featured, setFeatured],
             ].map(([label, checked, setter]) => (
               <Button
                 key={String(label)}
@@ -363,9 +370,10 @@ export function ProductEditor({
               </Button>
             ))}
           </Row>
-          <Txt bold>Fotos</Txt>
+          <Txt bold>{tr("Fotos")}</Txt>
           <Txt muted>
-            {existingImages.length} fotos cadastradas · {photos.length} novas
+            {existingImages.length} {tr("fotos cadastradas ·")} {photos.length}{" "}
+            {tr("novas")}
           </Txt>
           <Row>
             {existingImages.map((image, index) => (
@@ -376,7 +384,9 @@ export function ProductEditor({
                   style={{ width: 110, height: 100, borderRadius: 8 }}
                 />
                 <Txt size={12}>
-                  {index === 0 ? "Capa do produto" : `Foto ${index + 1}`}
+                  {index === 0
+                    ? tr("Capa do produto")
+                    : `${tr("Foto ")}${index + 1}`}
                 </Txt>
                 <Row>
                   {[-1, 1].map((direction) => (
@@ -399,28 +409,28 @@ export function ProductEditor({
                         })
                       }
                     >
-                      {direction < 0 ? "← Anterior" : "Próxima →"}
+                      {direction < 0 ? tr("← Anterior") : tr("Próxima →")}
                     </Button>
                   ))}
                 </Row>
                 {confirmImage === image.id ? (
                   <>
                     <Txt size={12} muted>
-                      Remover de todas as lojas?
+                      {tr("Remover de todas as lojas?")}
                     </Txt>
                     <Button
                       disabled={busy}
                       onPress={() => removeImage(image.id)}
                     >
-                      Confirmar remoção
+                      {tr("Confirmar remoção")}
                     </Button>
                     <Button secondary onPress={() => setConfirmImage("")}>
-                      Manter foto
+                      {tr("Manter foto")}
                     </Button>
                   </>
                 ) : (
                   <Button secondary onPress={() => setConfirmImage(image.id)}>
-                    Remover foto
+                    {tr("Remover foto")}
                   </Button>
                 )}
               </Card>
@@ -440,25 +450,25 @@ export function ProductEditor({
                     setPhotos((imgs) => imgs.filter((_, i) => i !== index))
                   }
                 >
-                  Remover seleção
+                  {tr("Remover seleção")}
                 </Button>
               </Card>
             ))}
           </Row>
           <Button secondary onPress={pick}>
-            Selecionar fotos
+            {tr("Selecionar fotos")}
           </Button>
           <Txt size={21} bold>
-            Estoque desta loja
+            {tr("Estoque desta loja")}
           </Txt>
           {stockBlocked ? (
             <Notice message="" error requirement={{ feature: "stock" }} />
           ) : (
             <Row>
               {[
-                ["untracked", "Sem controle"],
-                ["block", "Bloquear sem saldo"],
-                ["allow_negative", "Permitir saldo negativo"],
+                ["untracked", tr("Sem controle")],
+                ["block", tr("Bloquear sem saldo")],
+                ["allow_negative", tr("Permitir saldo negativo")],
               ].map(([id, label]) => (
                 <Button
                   key={id}
@@ -474,8 +484,8 @@ export function ProductEditor({
             <Field
               label={
                 variants.length
-                  ? "Limite de estoque baixo para cada variação"
-                  : "Limite de estoque baixo"
+                  ? tr("Limite de estoque baixo para cada variação")
+                  : tr("Limite de estoque baixo")
               }
               value={lowStock}
               onChangeText={setLowStock}
@@ -485,19 +495,19 @@ export function ProductEditor({
           {stockMode !== "untracked" && !variants.length && (
             <>
               <Txt muted>
-                Saldo atual: {sp?.stock ?? 0}. Use um movimento para registrar
-                entrada ou saída.
+                {tr("Saldo atual:")} {sp?.stock ?? 0}
+                {tr(". Use um movimento para registrar entrada ou saída.")}
               </Txt>
               {canAdjustStock && (
                 <Row>
                   <Field
-                    label="Movimento (+ entrada / − saída)"
+                    label={tr("Movimento (+ entrada / − saída)")}
                     value={delta}
                     onChangeText={setDelta}
                     keyboardType="numbers-and-punctuation"
                   />
                   <Field
-                    label="Motivo"
+                    label={tr("Motivo")}
                     value={stockReason}
                     onChangeText={setStockReason}
                     maxLength={500}
@@ -507,17 +517,18 @@ export function ProductEditor({
             </>
           )}
           <Txt size={21} bold>
-            Variações
+            {tr("Variações")}
           </Txt>
           <Txt muted>
-            Uma linha por combinação final, como “Preta / M”. Estoque e preços
-            das combinações são independentes por loja.
+            {tr(
+              "Uma linha por combinação final, como “Preta / M”. Estoque e preços das combinações são independentes por loja.",
+            )}
           </Txt>
           {variants.map((v, i) => (
             <Card key={v.id || i} style={{ padding: 14 }}>
               <Row>
                 <Field
-                  label="Combinação"
+                  label={tr("Combinação")}
                   value={v.name}
                   onChangeText={(s) => updateVariant(i, "name", s)}
                 />
@@ -529,7 +540,7 @@ export function ProductEditor({
               </Row>
               <Row>
                 <Field
-                  label={`Preço específico (${currency}, opcional)`}
+                  label={`${tr("Preço específico (")}${currency}${tr(", opcional)")}`}
                   value={v.price ?? ""}
                   onChangeText={(s) => updateVariant(i, "price", s)}
                 />
@@ -537,17 +548,18 @@ export function ProductEditor({
               {stockMode !== "untracked" && (
                 <>
                   <Txt muted>
-                    Saldo atual: {v.stock ?? "Ainda sem saldo nesta loja"}
+                    {tr("Saldo atual:")}{" "}
+                    {v.stock ?? tr("Ainda sem saldo nesta loja")}
                   </Txt>
                   {canAdjustStock && (
                     <Row>
                       <Field
-                        label="Movimento (+ entrada / - saída)"
+                        label={tr("Movimento (+ entrada / - saída)")}
                         value={v.delta ?? ""}
                         onChangeText={(s) => updateVariant(i, "delta", s)}
                       />
                       <Field
-                        label="Motivo"
+                        label={tr("Motivo")}
                         value={v.stock_reason ?? ""}
                         onChangeText={(s) =>
                           updateVariant(i, "stock_reason", s)
@@ -571,8 +583,8 @@ export function ProductEditor({
                 }
               >
                 {v.available === false
-                  ? "Indisponível nesta loja"
-                  : "Disponível nesta loja"}
+                  ? tr("Indisponível nesta loja")
+                  : tr("Disponível nesta loja")}
               </Button>
             </Card>
           ))}
@@ -588,16 +600,16 @@ export function ProductEditor({
                 ])
               }
             >
-              ＋ Adicionar combinação
+              {tr("＋ Adicionar combinação")}
             </Button>
           )}
           <Txt size={21} bold>
-            Adicionais e escolhas
+            {tr("Adicionais e escolhas")}
           </Txt>
           {groups.map((g, index) => (
             <Card key={g.id || index}>
               <Field
-                label="Nome do grupo"
+                label={tr("Nome do grupo")}
                 value={g.name}
                 onChangeText={(v) =>
                   setGroups((gs) =>
@@ -607,7 +619,7 @@ export function ProductEditor({
               />
               <Row>
                 <Field
-                  label="Mínimo de escolhas"
+                  label={tr("Mínimo de escolhas")}
                   value={String(g.minimum)}
                   onChangeText={(v) =>
                     setGroups((gs) =>
@@ -618,7 +630,7 @@ export function ProductEditor({
                   }
                 />
                 <Field
-                  label="Máximo de escolhas"
+                  label={tr("Máximo de escolhas")}
                   value={String(g.maximum)}
                   onChangeText={(v) =>
                     setGroups((gs) =>
@@ -632,7 +644,7 @@ export function ProductEditor({
               {g.options.map((a: Data, option: number) => (
                 <Row key={a.id || option}>
                   <Field
-                    label="Opção"
+                    label={tr("Opção")}
                     value={a.name}
                     onChangeText={(v) =>
                       setGroups((gs) =>
@@ -650,7 +662,7 @@ export function ProductEditor({
                     }
                   />
                   <Field
-                    label={`Valor adicional (${currency})`}
+                    label={`${tr("Valor adicional (")}${currency})`}
                     value={a.price}
                     onChangeText={(v) =>
                       setGroups((gs) =>
@@ -692,8 +704,8 @@ export function ProductEditor({
                     }
                   >
                     {a.available === false
-                      ? "Opção indisponível"
-                      : "Opção disponível"}
+                      ? tr("Opção indisponível")
+                      : tr("Opção disponível")}
                   </Button>
                 </Row>
               ))}
@@ -715,7 +727,7 @@ export function ProductEditor({
                   )
                 }
               >
-                ＋ Opção
+                {tr("＋ Opção")}
               </Button>
               <Button
                 secondary
@@ -724,7 +736,7 @@ export function ProductEditor({
                   setGroups((rows) => rows.filter((_, i) => i !== index));
                 }}
               >
-                Retirar grupo deste produto
+                {tr("Retirar grupo deste produto")}
               </Button>
             </Card>
           ))}
@@ -740,16 +752,16 @@ export function ProductEditor({
                 ])
               }
             >
-              ＋ Grupo de adicionais
+              {tr("＋ Grupo de adicionais")}
             </Button>
           )}
           <Txt size={21} bold>
-            Preços por quantidade
+            {tr("Preços por quantidade")}
           </Txt>
           {tiers.map((tier, index) => (
             <Row key={index}>
               <Field
-                label="A partir de quantas unidades"
+                label={tr("A partir de quantas unidades")}
                 value={tier.minimum}
                 onChangeText={(v) =>
                   setTiers((ts) =>
@@ -758,7 +770,7 @@ export function ProductEditor({
                 }
               />
               <Field
-                label={`Preço unitário (${currency})`}
+                label={`${tr("Preço unitário (")}${currency})`}
                 value={tier.price}
                 onChangeText={(v) =>
                   setTiers((ts) =>
@@ -773,7 +785,7 @@ export function ProductEditor({
                   setClearTiers(true);
                 }}
               >
-                Remover faixa
+                {tr("Remover faixa")}
               </Button>
             </Row>
           ))}
@@ -788,12 +800,12 @@ export function ProductEditor({
               secondary
               onPress={() => setTiers([...tiers, { minimum: "10", price: "" }])}
             >
-              ＋ Faixa de quantidade
+              {tr("＋ Faixa de quantidade")}
             </Button>
           )}
           <Notice message={error} error />
           <Button disabled={busy || !name.trim()} onPress={save}>
-            {busy ? "Salvando…" : "Salvar produto"}
+            {busy ? tr("Salvando…") : tr("Salvar produto")}
           </Button>
         </ScrollView>
       </View>

@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { db } from "../lib/supabase";
 import { Card, Row, Txt, Button, Field, Notice } from "./theme";
@@ -15,6 +16,7 @@ export function Categories({
   organization: string;
   canEdit: boolean;
 }) {
+  const tr = usePanelCopy();
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function Categories({
   }
   async function save() {
     if (image && !/^https:\/\//i.test(image)) {
-      setError("Use uma URL HTTPS para a imagem.");
+      setError(tr("Use uma URL HTTPS para a imagem."));
       return;
     }
     const payload = {
@@ -101,18 +103,18 @@ export function Categories({
       {canEdit && (
         <Card>
           <Txt size={23} bold>
-            {editing ? "Editar categoria" : "Nova categoria"}
+            {editing ? tr("Editar categoria") : tr("Nova categoria")}
           </Txt>
-          <Field label="Nome" value={name} onChangeText={setName} />
+          <Field label={tr("Nome")} value={name} onChangeText={setName} />
           <Field
-            label="Imagem da categoria (URL HTTPS, opcional)"
+            label={tr("Imagem da categoria (URL HTTPS, opcional)")}
             value={image}
             onChangeText={setImage}
             autoCapitalize="none"
           />
           <Row>
             <Button disabled={busy || !name.trim()} onPress={save}>
-              Salvar categoria
+              {tr("Salvar categoria")}
             </Button>
             {editing && (
               <Button
@@ -123,7 +125,7 @@ export function Categories({
                   setImage("");
                 }}
               >
-                Cancelar
+                {tr("Cancelar")}
               </Button>
             )}
           </Row>
@@ -133,7 +135,7 @@ export function Categories({
         <Card key={category.id}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold>
-              {category.name} {!category.active ? "· Oculta" : ""}
+              {category.name} {!category.active ? tr("· Oculta") : ""}
             </Txt>
             {canEdit && (
               <Row>
@@ -159,7 +161,7 @@ export function Categories({
                     setImage(category.image_url ?? "");
                   }}
                 >
-                  Editar
+                  {tr("Editar")}
                 </Button>
                 <Button
                   secondary
@@ -173,7 +175,7 @@ export function Categories({
                     )
                   }
                 >
-                  {category.active ? "Ocultar" : "Ativar"}
+                  {category.active ? tr("Ocultar") : tr("Ativar")}
                 </Button>
               </Row>
             )}
@@ -182,7 +184,7 @@ export function Categories({
       ))}
       {!categories.length && (
         <Card>
-          <Txt muted>Crie categorias para organizar sua vitrine.</Txt>
+          <Txt muted>{tr("Crie categorias para organizar sua vitrine.")}</Txt>
         </Card>
       )}
     </>

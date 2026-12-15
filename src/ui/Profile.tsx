@@ -1,10 +1,15 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { db } from "../lib/supabase";
-import { Card, Field, Button, Txt, Notice, Row } from "./theme";
-export function Profile() {
+import { Card, Field, Button, Txt, Notice } from "./theme";
+export function Profile({
+  languagePicker,
+}: {
+  languagePicker: React.ReactNode;
+}) {
+  const tr = usePanelCopy();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [locale, setLocale] = useState("pt-BR");
   const [registration, setRegistration] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -18,7 +23,7 @@ export function Profile() {
       setName(data.user.user_metadata?.full_name ?? "");
       const profile = await db()
         .from("profiles")
-        .select("full_name,locale")
+        .select("full_name")
         .eq("id", data.user.id)
         .maybeSingle();
       if (profile.error) {
@@ -29,7 +34,6 @@ export function Profile() {
         setName(
           profile.data.full_name || data.user.user_metadata?.full_name || "",
         );
-        setLocale(profile.data.locale);
       }
     })();
   }, []);
@@ -39,12 +43,12 @@ export function Profile() {
     setNotice("");
     try {
       const { data } = await db().auth.getUser();
-      if (!data.user) throw new Error("Sessão expirada.");
+      if (!data.user) throw new Error(tr("Sessão expirada."));
       const { error } = await db()
         .from("profiles")
-        .upsert({ id: data.user.id, full_name: name.trim(), locale });
+        .upsert({ id: data.user.id, full_name: name.trim() });
       if (error) throw error;
-      setNotice("Perfil salvo.");
+      setNotice(tr("Perfil salvo."));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -54,49 +58,41 @@ export function Profile() {
   return (
     <Card>
       <Txt size={23} bold>
-        Meu perfil
+        {tr("Meu perfil")}
       </Txt>
       <Field
-        label="Nome completo"
+        label={tr("Nome completo")}
         value={name}
         onChangeText={setName}
         maxLength={120}
       />
       <Field
-        label="Email"
+        label={tr("Email")}
         value={email}
         editable={false}
         autoCapitalize="none"
         keyboardType="email-address"
       />
       <Txt muted size={12}>
-        O email é usado para entrar na conta e não pode ser alterado aqui.
+        {tr(
+          "O email é usado para entrar na conta e não pode ser alterado aqui.",
+        )}
       </Txt>
-      <Txt bold>Idioma preferido</Txt>
+
       {registration.whatsapp && (
         <Txt muted>WhatsApp: +{registration.whatsapp}</Txt>
       )}
-      {registration.city && <Txt muted>Cidade: {registration.city}</Txt>}
+      {registration.city && (
+        <Txt muted>
+          {tr("Cidade:")} {registration.city}
+        </Txt>
+      )}
       {registration.cnpj && <Txt muted>CNPJ: {registration.cnpj}</Txt>}
-      <Row>
-        {[
-          ["pt-BR", "Português"],
-          ["en", "English"],
-          ["es", "Español"],
-        ].map(([id, label]) => (
-          <Button
-            key={id}
-            secondary={locale !== id}
-            onPress={() => setLocale(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </Row>
+      {languagePicker}
       <Notice message={error} error />
       <Notice message={notice} />
       <Button disabled={busy || !email.trim()} onPress={save}>
-        {busy ? "Salvando…" : "Salvar perfil"}
+        {busy ? tr("Salvando…") : tr("Salvar perfil")}
       </Button>
     </Card>
   );

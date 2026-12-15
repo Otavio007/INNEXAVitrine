@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useState } from "react";
 import { View, ScrollView } from "react-native";
 import { Field, Txt } from "./theme";
@@ -17,6 +18,7 @@ export function OpeningHoursFields({
   value: Record<string, string>;
   onChange: (value: Record<string, string>) => void;
 }) {
+  const tr = usePanelCopy();
   const [width, setWidth] = useState(0);
   const gap = 10;
   const columns = width >= 1040 ? 7 : 4;
@@ -27,7 +29,7 @@ export function OpeningHoursFields({
       style={{ gap: 8, width: "100%" }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
-      <Txt bold>Horário de funcionamento</Txt>
+      <Txt bold>{tr("Horário de funcionamento")}</Txt>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={width > 0 && width < contentWidth}
@@ -45,7 +47,7 @@ export function OpeningHoursFields({
           {days.map((day) => (
             <View key={day} style={{ width: cellWidth }}>
               <Field
-                label={day}
+                label={tr(day)}
                 placeholder="09:00–18:00"
                 value={value[day] ?? ""}
                 onChangeText={(text) => onChange({ ...value, [day]: text })}
@@ -57,9 +59,9 @@ export function OpeningHoursFields({
       </ScrollView>
       <Txt muted size={11}>
         {width > 0 && width < contentWidth
-          ? "Deslize para ver todos os dias. "
+          ? tr("Deslize para ver todos os dias. ")
           : ""}
-        Use o intervalo de atendimento ou “Fechado”.
+        {tr("Use o intervalo de atendimento ou “Fechado”.")}
       </Txt>
     </View>
   );

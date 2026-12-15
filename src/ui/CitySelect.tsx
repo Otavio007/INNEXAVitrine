@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { View, Pressable, ScrollView } from "react-native";
 import { Field, Txt, useTheme } from "./theme";
@@ -19,6 +20,7 @@ export function CitySelect({
   cityId?: string;
   onChange: (name: string, state: string, id: string) => void;
 }) {
+  const tr = usePanelCopy();
   const { c } = useTheme();
   const selected = resolveMunicipality(value, state, cityId);
   const [query, setQuery] = useState(value),
@@ -54,7 +56,7 @@ export function CitySelect({
               ? `${selected.name} — ${selected.state}`
               : value
         }
-        placeholder="Pesquise e selecione a cidade"
+        placeholder={tr("Pesquise e selecione a cidade")}
         onFocus={() => {
           setQuery(value);
           setOpen(true);
@@ -85,7 +87,7 @@ export function CitySelect({
               <Pressable
                 key={city.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Selecionar ${city.name} — ${city.state}`}
+                accessibilityLabel={`${tr("Selecionar ")}${city.name} — ${city.state}`}
                 onPress={() => pick(city)}
                 style={{
                   paddingHorizontal: 12,
@@ -103,8 +105,8 @@ export function CitySelect({
           {!options.length && (
             <Txt muted size={12} style={{ padding: 10 }}>
               {query.trim().length < 2
-                ? "Digite pelo menos 2 letras."
-                : "Nenhuma cidade encontrada. Confira a escrita."}
+                ? tr("Digite pelo menos 2 letras.")
+                : tr("Nenhuma cidade encontrada. Confira a escrita.")}
             </Txt>
           )}
         </View>

@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useState } from "react";
 import { Image, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -10,6 +11,7 @@ export function StoreLogoEditor({
   store: Record<string, any>;
   onSaved: () => void;
 }) {
+  const tr = usePanelCopy();
   const { c } = useTheme();
   const [url, setUrl] = useState("");
   const [hasLogo, setHasLogo] = useState(false);
@@ -73,15 +75,16 @@ export function StoreLogoEditor({
   }
   return (
     <View style={{ gap: 12 }}>
-      <Txt bold>Logo da empresa</Txt>
+      <Txt bold>{tr("Logo da empresa")}</Txt>
       <Txt muted size={12}>
-        PNG, JPEG ou WebP, até 2 MB. Prefira PNG com fundo transparente. A
-        proporção original será preservada.
+        {tr(
+          "PNG, JPEG ou WebP, até 2 MB. Prefira PNG com fundo transparente. A proporção original será preservada.",
+        )}
       </Txt>
       <Row>
         {url && (
           <Image
-            accessibilityLabel="Logo atual da loja"
+            accessibilityLabel={tr("Logo atual da loja")}
             source={{ uri: url }}
             resizeMode="contain"
             style={{
@@ -107,29 +110,33 @@ export function StoreLogoEditor({
               const image = chosen.assets[0];
               const blob = await (await fetch(image.uri)).blob();
               if (blob.size > 2 * 1024 * 1024)
-                throw new Error("Escolha uma logo de até 2 MB.");
+                throw new Error(tr("Escolha uma logo de até 2 MB."));
               const form = new FormData();
               form.append("storeId", store.id);
               form.append("image", blob, image.fileName || "logo.png");
               const result = await api("POST", form);
               setMessage(
-                result.warning || "Logo salva e atualizada na vitrine.",
+                result.warning || tr("Logo salva e atualizada na vitrine."),
               );
             })
           }
         >
-          {busy ? "Aguarde…" : hasLogo ? "Trocar logo" : "Enviar logo"}
+          {busy
+            ? tr("Aguarde…")
+            : hasLogo
+              ? tr("Trocar logo")
+              : tr("Enviar logo")}
         </Button>
         {hasLogo && (
           <Button secondary disabled={busy} onPress={() => setConfirm(true)}>
-            Remover logo
+            {tr("Remover logo")}
           </Button>
         )}
       </Row>
       {confirm && (
         <Row>
           <Txt muted size={12}>
-            Remover a logo desta loja?
+            {tr("Remover a logo desta loja?")}
           </Txt>
           <Button
             disabled={busy}
@@ -137,14 +144,14 @@ export function StoreLogoEditor({
               act(async () => {
                 const result = await api("DELETE");
                 setConfirm(false);
-                setMessage(result.warning || "Logo removida.");
+                setMessage(result.warning || tr("Logo removida."));
               })
             }
           >
-            Confirmar remoção
+            {tr("Confirmar remoção")}
           </Button>
           <Button secondary onPress={() => setConfirm(false)}>
-            Manter logo
+            {tr("Manter logo")}
           </Button>
         </Row>
       )}

@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useRef, useState, useEffect } from "react";
 import { View } from "react-native";
 import { Field, Row, Button, Txt, Notice } from "./theme";
@@ -11,6 +12,7 @@ export function AddressFields({
   value: StoreAddress;
   onChange: (value: StoreAddress) => void;
 }) {
+  const tr = usePanelCopy();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const current = useRef(value);
@@ -23,7 +25,7 @@ export function AddressFields({
   async function lookup() {
     const cep = value.cep.replace(/\D/g, "");
     if (cep.length !== 8) {
-      setMessage("Informe os 8 dígitos do CEP.");
+      setMessage(tr("Informe os 8 dígitos do CEP."));
       return;
     }
     request.current?.abort();
@@ -40,7 +42,7 @@ export function AddressFields({
       const data = await response.json();
       if (data.erro) {
         setMessage(
-          "CEP não encontrado. Confira o CEP ou preencha manualmente.",
+          tr("CEP não encontrado. Confira o CEP ou preencha manualmente."),
         );
         return;
       }
@@ -58,11 +60,15 @@ export function AddressFields({
         city_id: city?.id ?? "",
         state: city?.state ?? "",
       });
-      setMessage("Endereço localizado. Confira os dados e informe o número.");
+      setMessage(
+        tr("Endereço localizado. Confira os dados e informe o número."),
+      );
     } catch {
       if (current.current.cep.replace(/\D/g, "") === cep)
         setMessage(
-          "Não foi possível buscar o CEP. Você pode preencher o endereço manualmente.",
+          tr(
+            "Não foi possível buscar o CEP. Você pode preencher o endereço manualmente.",
+          ),
         );
     } finally {
       clearTimeout(timer);
@@ -71,7 +77,7 @@ export function AddressFields({
   }
   return (
     <View style={{ gap: 12 }}>
-      <Txt bold>Endereço da loja</Txt>
+      <Txt bold>{tr("Endereço da loja")}</Txt>
       <Row style={{ alignItems: "flex-end" }}>
         <Field
           label="CEP"
@@ -87,38 +93,38 @@ export function AddressFields({
           onPress={lookup}
           style={{ alignSelf: "flex-end" }}
         >
-          {busy ? "Buscando…" : "Buscar CEP"}
+          {busy ? tr("Buscando…") : tr("Buscar CEP")}
         </Button>
       </Row>
       <Field
-        label="Rua / logradouro"
+        label={tr("Rua / logradouro")}
         value={value.street}
         onChangeText={(v) => edit("street", v)}
         maxLength={160}
       />
       <Row>
         <Field
-          label="Número"
+          label={tr("Número")}
           value={value.number}
           onChangeText={(v) => edit("number", v)}
           maxLength={20}
         />
         <Field
-          label="Complemento (opcional)"
+          label={tr("Complemento (opcional)")}
           value={value.complement}
           onChangeText={(v) => edit("complement", v)}
           maxLength={120}
         />
       </Row>
       <Field
-        label="Bairro"
+        label={tr("Bairro")}
         value={value.district}
         onChangeText={(v) => edit("district", v)}
         maxLength={120}
       />
       <Row>
         <CitySelect
-          label="Cidade da loja"
+          label={tr("Cidade da loja")}
           value={value.city}
           state={value.state}
           cityId={value.city_id}
@@ -127,7 +133,7 @@ export function AddressFields({
           }
         />
         <Field
-          label="Estado (UF)"
+          label={tr("Estado (UF)")}
           value={value.state}
           editable={false}
           maxLength={2}

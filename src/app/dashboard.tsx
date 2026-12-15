@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -24,7 +25,8 @@ import {
   useCompact,
   useTheme,
 } from "../ui/theme";
-import { useLocale } from "../lib/i18n";
+import { PanelLanguage } from "../ui/PanelLanguage";
+import { useLocale, PanelLocale, type Language } from "../lib/i18n";
 import { money } from "../domain/commerce";
 import { maskCpf } from "../domain/dining";
 import { ProductEditor } from "../ui/ProductEditor";
@@ -60,7 +62,7 @@ import {
 } from "../domain/legal";
 import { PlanAdministration } from "../ui/PlanAdministration";
 type RecordData = Record<string, any>;
-const states: Record<string, string> = {
+const stateLabels: Record<string, string> = {
   pending: "Pendente",
   confirmed: "Confirmado",
   preparing: "Em preparação",
@@ -77,12 +79,31 @@ const nextOrderStage: Record<string, string> = {
 function displayOrderStage(status: string) {
   return status === "initiated" || status === "received" ? "pending" : status;
 }
-const orderStageOptions = Object.entries(states).map(([value, label]) => ({
-  value,
-  label,
-}));
 export default function Dashboard() {
+  const [language, setLanguage] = useState<Language>();
+  return (
+    <PanelLocale language={language}>
+      <DashboardContent setLanguage={setLanguage} />
+    </PanelLocale>
+  );
+}
+
+function DashboardContent({
+  setLanguage,
+}: {
+  setLanguage: (value: Language | undefined) => void;
+}) {
+  const tr = usePanelCopy();
+  const states = Object.fromEntries(
+    Object.entries(stateLabels).map(([id, label]) => [id, tr(label)]),
+  );
+  const orderStageOptions = Object.entries(states).map(([value, label]) => ({
+    value,
+    label,
+  }));
   const { t, lang } = useLocale();
+  const formatMoney = (value: number, currency = "BRL") =>
+    money(value, currency, lang === "pt" ? "pt-BR" : lang);
   const { c, toggle } = useTheme();
   const compact = useCompact();
   const [loading, setLoading] = useState(true);
@@ -113,6 +134,27 @@ export default function Dashboard() {
   const chosenPlan = plans.find((p) => p.id === billingChoice);
   const [members, setMembers] = useState<RecordData[]>([]);
   const [currentUser, setCurrentUser] = useState("");
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const languagePicker = (
+    <PanelLanguage
+      busy={savingLanguage || !currentUser}
+      change={async (next) => {
+        if (!currentUser || savingLanguage) return;
+        setSavingLanguage(true);
+        try {
+          const { error } = await db()
+            .from("profiles")
+            .upsert({ id: currentUser, locale: next });
+          if (error) throw error;
+          setLanguage(next);
+        } catch {
+          setError(tr("Não foi possível salvar o idioma."));
+        } finally {
+          setSavingLanguage(false);
+        }
+      }}
+    />
+  );
   const [subscription, setSubscription] = useState<RecordData | null>(null);
   const [usage, setUsage] = useState(0);
   const [admin, setAdmin] = useState(false);
@@ -179,11 +221,11 @@ export default function Dashboard() {
   const canAccessStock = canAccessStore("stock") || canAccessReports;
   const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
-    ["inventory", "Inventário"],
+    ["inventory", tr("Inventário")],
     ["orders", t.orders],
     ["stores", t.stores],
     ["products", t.products],
-    ["categories", "Categorias"],
+    ["categories", tr("Categorias")],
     ["team", t.team],
     ["billing", t.billing],
   ];
@@ -191,7 +233,7 @@ export default function Dashboard() {
     ["account", t.account],
     ["support", legalCopy[lang].support],
   ];
-  if (admin) nav.push(["admin", "Admin INNEXA"]);
+  if (admin) nav.push(["admin", tr("Admin INNEXA")]);
   async function load(preferred?: string) {
     if (!configured) {
       setLoading(false);
@@ -215,9 +257,25 @@ export default function Dashboard() {
           .select("*,plan_features(feature,enabled)")
           .order("price_cents"),
         client.rpc("is_platform_admin"),
+        currentUser === session.session.user.id
+          ? null
+          : client
+              .from("profiles")
+              .select("locale")
+              .eq("id", session.session.user.id)
+              .maybeSingle(),
       ]);
       if (results[0].error) throw results[0].error;
       if (results[1].error) throw results[1].error;
+      if (results[3]) {
+        // Legacy pt-BR is the database default. Explicit selections use pt/en/es.
+        const preferred = results[3].data?.locale;
+        setLanguage(
+          preferred === "pt" || preferred === "en" || preferred === "es"
+            ? preferred
+            : undefined,
+        );
+      }
       setCurrentUser(session.session.user.id);
       const organization = results[0].data?.[0];
       setOrg(organization ?? null);
@@ -347,7 +405,9 @@ export default function Dashboard() {
       return;
     if (!billingEnabled) {
       setError(
-        "Sua loja foi criada. A contratação está temporariamente indisponível; tente novamente em Planos.",
+        tr(
+          "Sua loja foi criada. A contratação está temporariamente indisponível; tente novamente em Planos.",
+        ),
       );
       return;
     }
@@ -389,7 +449,7 @@ export default function Dashboard() {
     setFee(String((selected.store_settings?.delivery_fee ?? 0) / 100));
     setStockVisible(selected.store_settings?.show_stock ?? false);
   }, [shop, shops]);
-  async function act(fn: () => Promise<unknown>, success = "Salvo.") {
+  async function act(fn: () => Promise<unknown>, success = tr("Salvo.")) {
     setBusy(true);
     setError("");
     setNotice("");
@@ -437,18 +497,18 @@ export default function Dashboard() {
       } catch (e) {
         await load();
         throw new Error(
-          `A loja foi criada, mas o endereço não foi salvo: ${(e as Error).message}. Complete o endereço nas configurações.`,
+          `${tr("A loja foi criada, mas o endereço não foi salvo: ")}${(e as Error).message}${tr(". Complete o endereço nas configurações.")}`,
         );
       }
-    }, "Sua loja foi criada. Cadastre os produtos e publique quando estiver pronta.");
+    }, tr("Sua loja foi criada. Cadastre os produtos e publique quando estiver pronta."));
   }
   async function saveStore() {
     if (segment !== "food" && !pickup && !delivery) {
-      setError("Ative entrega ou retirada.");
+      setError(tr("Ative entrega ou retirada."));
       return;
     }
     if (!/^#[0-9a-f]{6}$/i.test(color)) {
-      setError("Use uma cor no formato #2563EB.");
+      setError(tr("Use uma cor no formato #2563EB."));
       return;
     }
     let details: StoreAddress;
@@ -524,14 +584,22 @@ export default function Dashboard() {
         incompleteSync = action === "sync" && json.complete === false;
       },
       action === "cancel"
-        ? "Renovação cancelada. O acesso permanece até o fim do período pago."
+        ? tr(
+            "Renovação cancelada. O acesso permanece até o fim do período pago.",
+          )
         : action === "sync"
-          ? "Situação consultada no Mercado Pago. O plano depende de pagamento confirmado."
-          : "Solicitação processada. O plano será atualizado conforme o pagamento e o período contratado.",
+          ? tr(
+              "Situação consultada no Mercado Pago. O plano depende de pagamento confirmado.",
+            )
+          : tr(
+              "Solicitação processada. O plano será atualizado conforme o pagamento e o período contratado.",
+            ),
     );
     if (saved && incompleteSync)
       setNotice(
-        "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
+        tr(
+          "Conferência em andamento. Atualize novamente para consultar as próximas cobranças.",
+        ),
       );
   }
   const displayedOrderStage = order ? displayOrderStage(order.status) : "";
@@ -557,40 +625,41 @@ export default function Dashboard() {
   }
   const storeForm = (
     <>
-      <Field label="Nome da loja" value={name} onChangeText={setName} />
+      <Field label={tr("Nome da loja")} value={name} onChangeText={setName} />
       <Field
-        label="URL da vitrine (nome que vai aparecer no link)"
+        label={tr("URL da vitrine (nome que vai aparecer no link)")}
         value={slug}
         onChangeText={(v) =>
           setSlug(v.toLowerCase().replace(/[^a-z0-9-]/g, ""))
         }
       />
       <Field
-        label="WhatsApp com país e DDD"
+        label={tr("WhatsApp com país e DDD")}
         value={phone}
         onChangeText={setPhone}
         placeholder="5519999999999"
         keyboardType="phone-pad"
       />
       <AddressFields value={addressDetails} onChange={setAddressDetails} />
-      <Txt bold>Modelo da vitrine</Txt>
+      <Txt bold>{tr("Modelo da vitrine")}</Txt>
       <Row>
         <Button
           secondary={segment !== "retail"}
           onPress={() => setSegment("retail")}
         >
-          Comércio
+          {tr("Comércio")}
         </Button>
         <Button
           secondary={segment !== "food"}
           onPress={() => setSegment("food")}
         >
-          Alimentação
+          {tr("Alimentação")}
         </Button>
       </Row>
       <Txt muted size={12}>
-        Comércio: catálogo em grade. Alimentação: cardápio em lista, organizado
-        por categorias. Os dois mantêm as cores escolhidas para a sua vitrine.
+        {tr(
+          "Comércio: catálogo em grade. Alimentação: cardápio em lista, organizado por categorias. Os dois mantêm as cores escolhidas para a sua vitrine.",
+        )}
       </Txt>
     </>
   );
@@ -598,9 +667,9 @@ export default function Dashboard() {
     return (
       <Page>
         <Card>
-          <Txt bold>Continuando para o pagamento...</Txt>
+          <Txt bold>{tr("Continuando para o pagamento...")}</Txt>
           <Txt muted>
-            Seu plano será liberado após a confirmação do pagamento.
+            {tr("Seu plano será liberado após a confirmação do pagamento.")}
           </Txt>
         </Card>
       </Page>
@@ -616,9 +685,13 @@ export default function Dashboard() {
       <Page>
         <Card>
           <Txt size={28} bold>
-            Painel INNEXA Vitrine
+            {tr("Painel INNEXA Vitrine")}
           </Txt>
-          <Notice message="Configure as variáveis do Supabase e execute as migrações para habilitar o painel. Nenhum dado fictício é apresentado como dado da sua empresa." />
+          <Notice
+            message={tr(
+              "Configure as variáveis do Supabase e execute as migrações para habilitar o painel. Nenhum dado fictício é apresentado como dado da sua empresa.",
+            )}
+          />
           <Button onPress={() => router.push("/s/casa-do-cafe")}>
             {t.demo}
           </Button>
@@ -629,15 +702,17 @@ export default function Dashboard() {
     return (
       <Page>
         <Card style={{ maxWidth: 560, alignSelf: "center", width: "100%" }}>
-          <Badge>PRIMEIROS PASSOS</Badge>
+          {languagePicker}
+          <Badge>{tr("PRIMEIROS PASSOS")}</Badge>
           <Txt size={30} bold>
-            Vamos criar sua primeira loja.
+            {tr("Vamos criar sua primeira loja.")}
           </Txt>
           {selectedPlan && (
             <Txt muted>
-              Plano {selectedPlan === "pro" ? "Pro" : "Business"} selecionado.
-              Após criar a loja, você continuará para o pagamento no Mercado
-              Pago.
+              {tr("Plano")} {selectedPlan === "pro" ? "Pro" : "Business"}{" "}
+              {tr(
+                "selecionado. Após criar a loja, você continuará para o pagamento no Mercado Pago.",
+              )}
             </Txt>
           )}
           {storeForm}
@@ -647,10 +722,10 @@ export default function Dashboard() {
             onPress={setup}
           >
             {busy
-              ? "Criando loja..."
+              ? tr("Criando loja...")
               : selectedPlan
-                ? "Criar loja e ir para pagamento"
-                : "Criar loja gratuita"}
+                ? tr("Criar loja e ir para pagamento")
+                : tr("Criar loja gratuita")}
           </Button>
         </Card>
       </Page>
@@ -682,10 +757,7 @@ export default function Dashboard() {
       }}
     >
       <DashboardIcon tab={id} color={tab === id ? c.accent : c.muted} />
-      <Txt
-        bold={tab === id}
-        style={{ color: tab === id ? c.accent : c.muted }}
-      >
+      <Txt bold={tab === id} style={{ color: tab === id ? c.accent : c.muted }}>
         {label}
       </Txt>
     </Pressable>
@@ -697,7 +769,7 @@ export default function Dashboard() {
   const overviewMetrics = [
     [t.products, products.length],
     [
-      "Disponíveis nesta loja",
+      tr("Disponíveis nesta loja"),
       products.filter((p) =>
         p.store_products.some(
           (sp: RecordData) =>
@@ -730,7 +802,10 @@ export default function Dashboard() {
             innexa <Txt style={{ color: c.accent }}>vitrine</Txt>
           </Txt>
         </Pressable>
-        <Badge>{currentPlan?.name ?? org.plan_id}</Badge>
+        <Row style={{ justifyContent: "space-between" }}>
+          <Badge>{tr(currentPlan?.name ?? org.plan_id)}</Badge>
+          {languagePicker}
+        </Row>
         <ScrollView
           horizontal={compact}
           showsHorizontalScrollIndicator={false}
@@ -749,7 +824,7 @@ export default function Dashboard() {
         </View>
         <Row>
           <Pressable onPress={toggle}>
-            <Txt muted>◐ Tema</Txt>
+            <Txt muted>{tr("◐ Tema")}</Txt>
           </Pressable>
           <Pressable
             onPress={() =>
@@ -769,7 +844,7 @@ export default function Dashboard() {
               {org.name.toUpperCase()}
             </Txt>
             <Txt size={32} bold>
-              {nav.find((n) => n[0] === tab)?.[1]}
+              {[...nav, ...footerNav].find((n) => n[0] === tab)?.[1]}
             </Txt>
           </View>
           {selected && (
@@ -821,7 +896,7 @@ export default function Dashboard() {
               <Sales key={shop + "-sales"} store={shop} refresh={0} />
             )}
             <Card>
-              <Txt bold>Solicitações recentes</Txt>
+              <Txt bold>{tr("Solicitações recentes")}</Txt>
               {orders.slice(0, 5).map((o) => (
                 <Pressable
                   key={o.id}
@@ -841,7 +916,7 @@ export default function Dashboard() {
                 </Pressable>
               ))}
               {!orders.length && (
-                <Txt muted>Suas solicitações aparecerão aqui.</Txt>
+                <Txt muted>{tr("Suas solicitações aparecerão aqui.")}</Txt>
               )}
             </Card>
             <Row>
@@ -854,7 +929,7 @@ export default function Dashboard() {
                 {t.newProduct} +
               </Button>
               <Button secondary onPress={() => setTab("stores")}>
-                Personalizar loja
+                {tr("Personalizar loja")}
               </Button>
             </Row>
           </>
@@ -880,30 +955,30 @@ export default function Dashboard() {
           <>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt muted>
-                {products.length} / {currentPlan?.products_limit} produtos por
-                assinatura
+                {products.length} / {currentPlan?.products_limit}{" "}
+                {tr("produtos por assinatura")}
               </Txt>
               <Button onPress={() => setEditor(null)}>{t.newProduct} ＋</Button>
             </Row>
             <Field
-              label="Buscar por nome, SKU ou categoria"
+              label={tr("Buscar por nome, SKU ou categoria")}
               value={productSearch}
               onChangeText={setProductSearch}
             />
             <View>
               <TableRow heading>
                 <Txt bold size={12} style={{ flex: 1 }}>
-                  Produto
+                  {tr("Produto")}
                 </Txt>
                 <Txt
                   bold
                   size={12}
                   style={{ width: compact ? 85 : 130, textAlign: "right" }}
                 >
-                  Preço
+                  {tr("Preço")}
                 </Txt>
                 <Txt bold size={12} style={{ width: 34, textAlign: "right" }}>
-                  Editar
+                  {tr("Editar")}
                 </Txt>
               </TableRow>
               {products
@@ -919,13 +994,13 @@ export default function Dashboard() {
                   const stockSummary =
                     sp &&
                     (sp.stock_mode === "untracked"
-                      ? "Sem controle"
+                      ? tr("Sem controle")
                       : p.product_variants?.length
                         ? p.product_variants.length +
                           (p.product_variants.length === 1
-                            ? " variação"
-                            : " variações")
-                        : "Saldo: " + sp.stock);
+                            ? tr(" variação")
+                            : tr(" variações"))
+                        : tr("Saldo: ") + sp.stock);
                   return (
                     <TableRow key={p.id}>
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -937,9 +1012,9 @@ export default function Dashboard() {
                             p.categories?.name,
                             sp
                               ? sp.published
-                                ? "Publicado"
-                                : "Oculto"
-                              : "Não vinculado",
+                                ? tr("Publicado")
+                                : tr("Oculto")
+                              : tr("Não vinculado"),
                             stockSummary,
                           ]
                             .filter(Boolean)
@@ -955,8 +1030,8 @@ export default function Dashboard() {
                       >
                         {sp
                           ? sp.inquiry
-                            ? "Sob consulta"
-                            : money(
+                            ? tr("Sob consulta")
+                            : formatMoney(
                                 sp.sale_price_cents ?? sp.price_cents,
                                 selected?.currency,
                               )
@@ -964,7 +1039,7 @@ export default function Dashboard() {
                       </Txt>
                       <TableIcon
                         icon="edit"
-                        label={"Editar " + p.name}
+                        label={tr("Editar ") + p.name}
                         onPress={() => setEditor(p)}
                       />
                     </TableRow>
@@ -978,22 +1053,25 @@ export default function Dashboard() {
             {selected?.segment === "food" && (
               <>
                 <Txt bold size={19}>
-                  Comandas abertas
+                  {tr("Comandas abertas")}
                 </Txt>
                 <Txt muted size={12}>
-                  Total dos pedidos abertos do mesmo CPF e mesa. Pedidos
-                  concluídos e cancelados não entram nesta soma; cada pedido
-                  mantém seu histórico e confirmação individual.
+                  {tr(
+                    "Total dos pedidos abertos do mesmo CPF e mesa. Pedidos concluídos e cancelados não entram nesta soma; cada pedido mantém seu histórico e confirmação individual.",
+                  )}
                 </Txt>
                 {diningBills.map((bill) => (
                   <Card key={bill.key}>
                     <Row style={{ justifyContent: "space-between" }}>
                       <Txt bold>
-                        Mesa {bill.table_number} · {bill.customer_name}
+                        {tr("Mesa")} {bill.table_number} · {bill.customer_name}
                       </Txt>
                       <Txt bold>
-                        {money(Number(bill.total_cents), selected?.currency)}
-                        {bill.has_inquiry ? " + sob consulta" : ""}
+                        {formatMoney(
+                          Number(bill.total_cents),
+                          selected?.currency,
+                        )}
+                        {bill.has_inquiry ? tr(" + sob consulta") : ""}
                       </Txt>
                     </Row>
                     <Txt muted size={12}>
@@ -1005,16 +1083,17 @@ export default function Dashboard() {
                   </Card>
                 ))}
                 {!diningBills.length && (
-                  <Txt muted>Nenhuma comanda aberta.</Txt>
+                  <Txt muted>{tr("Nenhuma comanda aberta.")}</Txt>
                 )}
               </>
             )}
             <Txt muted>
-              Últimas 100 solicitações desta loja. Clique para ver detalhes e
-              atualizar.
+              {tr(
+                "Últimas 100 solicitações desta loja. Clique para ver detalhes e atualizar.",
+              )}
             </Txt>
             <Field
-              label="Buscar por referência, cliente ou mesa"
+              label={tr("Buscar por referência, cliente ou mesa")}
               value={orderSearch}
               onChangeText={setOrderSearch}
             />
@@ -1023,7 +1102,7 @@ export default function Dashboard() {
                 secondary={orderFilter !== ""}
                 onPress={() => setOrderFilter("")}
               >
-                Todos
+                {tr("Todos")}
               </Button>
               {Object.entries(states).map(([value, label]) => (
                 <Button
@@ -1041,7 +1120,7 @@ export default function Dashboard() {
                   (o) =>
                     (!orderFilter ||
                       displayOrderStage(o.status) === orderFilter) &&
-                    `${o.reference} ${o.buyer_name} ${o.table_number ? "Mesa " + o.table_number : ""}`
+                    `${o.reference} ${o.buyer_name} ${o.table_number ? tr("Mesa ") + o.table_number : ""}`
                       .toLocaleLowerCase()
                       .includes(orderSearch.trim().toLocaleLowerCase()),
                 )
@@ -1069,18 +1148,21 @@ export default function Dashboard() {
                           <Txt muted>
                             {o.buyer_name}
                             {o.table_number
-                              ? " · Mesa " + o.table_number
+                              ? tr(" · Mesa ") + o.table_number
                               : ""}{" "}
-                            · {new Date(o.created_at).toLocaleDateString()}
+                            ·{" "}
+                            {new Date(o.created_at).toLocaleDateString(
+                              lang === "pt" ? "pt-BR" : lang,
+                            )}
                           </Txt>
                         </View>
                         <Badge>{states[displayOrderStage(o.status)]}</Badge>
                         <Txt bold>
-                          {money(
+                          {formatMoney(
                             o.subtotal_cents + o.delivery_fee_cents,
                             selected?.currency,
                           )}
-                          {o.has_inquiry ? " + sob consulta" : ""}
+                          {o.has_inquiry ? tr(" + sob consulta") : ""}
                         </Txt>
                       </Row>
                     </Card>
@@ -1089,7 +1171,7 @@ export default function Dashboard() {
             </Row>
             {!orders.length && (
               <Card>
-                <Txt muted>Nenhuma solicitação.</Txt>
+                <Txt muted>{tr("Nenhuma solicitação.")}</Txt>
               </Card>
             )}
           </>
@@ -1136,15 +1218,17 @@ export default function Dashboard() {
                       </Txt>
                       <Txt muted size={12}>
                         /{store.slug} ·{" "}
-                        {store.segment === "food" ? "Cardápio" : "Catálogo"}
+                        {store.segment === "food"
+                          ? tr("Cardápio")
+                          : tr("Catálogo")}
                       </Txt>
                     </View>
                     <Badge>
                       {store.blocked
-                        ? "Bloqueada"
+                        ? tr("Bloqueada")
                         : store.published
-                          ? "Ativa"
-                          : "Desativada / oculta"}
+                          ? tr("Ativa")
+                          : tr("Desativada / oculta")}
                     </Badge>
                   </Row>
                   <Row>
@@ -1156,14 +1240,14 @@ export default function Dashboard() {
                         load(store.id);
                       }}
                     >
-                      Editar loja
+                      {tr("Editar loja")}
                     </Button>
                     {store.published && !store.blocked && (
                       <Button
                         secondary
                         onPress={() => router.push(`/s/${store.slug}`)}
                       >
-                        Ver vitrine ↗
+                        {tr("Ver vitrine ↗")}
                       </Button>
                     )}
                     <Button
@@ -1171,15 +1255,21 @@ export default function Dashboard() {
                       disabled={busy || store.blocked}
                       onPress={() => setStoreConfirm(store)}
                     >
-                      {store.published ? "Desativar loja" : "Ativar loja"}
+                      {store.published
+                        ? tr("Desativar loja")
+                        : tr("Ativar loja")}
                     </Button>
                   </Row>
                   {storeConfirm?.id === store.id && (
                     <>
                       <Txt muted>
                         {store.published
-                          ? "A vitrine ficará indisponível ao público. Produtos, pedidos e configurações serão preservados."
-                          : "A vitrine voltará a ficar disponível ao público, respeitando os limites do plano."}
+                          ? tr(
+                              "A vitrine ficará indisponível ao público. Produtos, pedidos e configurações serão preservados.",
+                            )
+                          : tr(
+                              "A vitrine voltará a ficar disponível ao público, respeitando os limites do plano.",
+                            )}
                       </Txt>
                       <Row>
                         <Button
@@ -1205,20 +1295,20 @@ export default function Dashboard() {
                                 setStoreConfirm(null);
                               },
                               store.published
-                                ? "Loja desativada. Dados preservados."
-                                : "Loja ativada.",
+                                ? tr("Loja desativada. Dados preservados.")
+                                : tr("Loja ativada."),
                             )
                           }
                         >
-                          Confirmar{" "}
-                          {store.published ? "desativação" : "ativação"}
+                          {tr("Confirmar")}{" "}
+                          {store.published ? tr("desativação") : tr("ativação")}
                         </Button>
                         <Button
                           secondary
                           disabled={busy}
                           onPress={() => setStoreConfirm(null)}
                         >
-                          Cancelar
+                          {tr("Cancelar")}
                         </Button>
                       </Row>
                     </>
@@ -1227,7 +1317,7 @@ export default function Dashboard() {
               ))}
             {!storeEditorOpen && !shops.length && (
               <Card>
-                <Txt muted>Nenhuma loja cadastrada.</Txt>
+                <Txt muted>{tr("Nenhuma loja cadastrada.")}</Txt>
               </Card>
             )}
             {storeEditorOpen && (
@@ -1240,29 +1330,29 @@ export default function Dashboard() {
                     load(shop);
                   }}
                 >
-                  ← Voltar para lojas
+                  {tr("← Voltar para lojas")}
                 </Button>
                 <Card>
                   <Txt size={23} bold>
-                    {newStore ? t.newStore : "Configurar loja"}
+                    {newStore ? t.newStore : tr("Configurar loja")}
                   </Txt>
                   {storeForm}
                   {!newStore && (
                     <>
                       <Field
-                        label="Descrição"
+                        label={tr("Descrição")}
                         value={description}
                         onChangeText={setDescription}
                         multiline
                       />
 
                       <Field
-                        label="Instagram (URL)"
+                        label={tr("Instagram (URL)")}
                         value={instagram}
                         onChangeText={setInstagram}
                         autoCapitalize="none"
                       />
-                      <Txt bold>Moeda da vitrine</Txt>
+                      <Txt bold>{tr("Moeda da vitrine")}</Txt>
                       <Row>
                         {["BRL", "EUR", "USD", "GBP"].map((id) => (
                           <Button
@@ -1274,7 +1364,7 @@ export default function Dashboard() {
                           </Button>
                         ))}
                       </Row>
-                      <Txt bold>Idioma da vitrine</Txt>
+                      <Txt bold>{tr("Idioma da vitrine")}</Txt>
                       <Row>
                         {[
                           ["pt-BR", "Português"],
@@ -1292,7 +1382,9 @@ export default function Dashboard() {
                       </Row>
                       <OpeningHoursFields value={hours} onChange={setHours} />
                       <Field
-                        label="Introdução da mensagem de WhatsApp (opcional)"
+                        label={tr(
+                          "Introdução da mensagem de WhatsApp (opcional)",
+                        )}
                         value={whatsappMessage}
                         onChangeText={setWhatsappMessage}
                         maxLength={500}
@@ -1301,24 +1393,24 @@ export default function Dashboard() {
                       <Row style={{ columnGap: 24, rowGap: 2 }}>
                         {segment !== "food" && (
                           <Checkbox
-                            label="Retirada"
+                            label={tr("Retirada")}
                             checked={pickup}
                             onChange={setPickup}
                           />
                         )}
                         <Checkbox
-                          label="Mostrar Preços"
+                          label={tr("Mostrar Preços")}
                           checked={showPrices}
                           onChange={setShowPrices}
                         />
                         <Checkbox
-                          label="Loja Ativa"
+                          label={tr("Loja Ativa")}
                           checked={published}
                           onChange={setPublished}
                         />
                         {segment !== "food" && (
                           <Checkbox
-                            label="Habilitar entrega"
+                            label={tr("Habilitar entrega")}
                             checked={delivery}
                             onChange={(enabled) => {
                               setDelivery(enabled);
@@ -1327,32 +1419,38 @@ export default function Dashboard() {
                           />
                         )}
                         <Checkbox
-                          label="Mostrar saldo"
+                          label={tr("Mostrar saldo")}
                           checked={stockVisible}
                           onChange={setStockVisible}
                         />
                       </Row>
-                      <Txt bold>Pedidos pela vitrine</Txt>
+                      <Txt bold>{tr("Pedidos pela vitrine")}</Txt>
                       <Row>
                         <Button
                           secondary={!cartEnabled}
                           onPress={() => setCartEnabled(true)}
                         >
-                          Com carrinho
+                          {tr("Com carrinho")}
                         </Button>
                         <Button
                           secondary={cartEnabled}
                           onPress={() => setCartEnabled(false)}
                         >
-                          Sem carrinho
+                          {tr("Sem carrinho")}
                         </Button>
                       </Row>
                       <Txt muted size={12}>
                         {cartEnabled
                           ? segment === "food"
-                            ? "Pedidos na mesa: nome, CPF e número da mesa obrigatórios; observação opcional. Sem retirada ou entrega."
-                            : "O cliente pode adicionar produtos e enviar uma solicitação."
-                          : "Somente consulta: produtos e informações visíveis, sem adicionar ao carrinho ou enviar pedidos."}
+                            ? tr(
+                                "Pedidos na mesa: nome, CPF e número da mesa obrigatórios; observação opcional. Sem retirada ou entrega.",
+                              )
+                            : tr(
+                                "O cliente pode adicionar produtos e enviar uma solicitação.",
+                              )
+                          : tr(
+                              "Somente consulta: produtos e informações visíveis, sem adicionar ao carrinho ou enviar pedidos.",
+                            )}
                       </Txt>
                       {!newStore && selected && (
                         <StoreAppearance
@@ -1363,7 +1461,7 @@ export default function Dashboard() {
                       )}
                       {segment !== "food" && delivery && (
                         <Field
-                          label={`Taxa de entrega (${currency})`}
+                          label={`${tr("Taxa de entrega (")}${currency})`}
                           value={fee}
                           onChangeText={setFee}
                           keyboardType="decimal-pad"
@@ -1377,7 +1475,7 @@ export default function Dashboard() {
                 </Card>
                 {!newStore && selected && (
                   <Card>
-                    <Txt bold>Compartilhe sua vitrine</Txt>
+                    <Txt bold>{tr("Compartilhe sua vitrine")}</Txt>
                     <QRCode
                       value={publicStoreUrl(
                         selected.slug,
@@ -1392,8 +1490,9 @@ export default function Dashboard() {
                       )}
                     </Txt>
                     <Txt muted size={12}>
-                      Confira o endereço final de produção antes de imprimir o
-                      QR code.
+                      {tr(
+                        "Confira o endereço final de produção antes de imprimir o QR code.",
+                      )}
                     </Txt>
                   </Card>
                 )}
@@ -1406,26 +1505,27 @@ export default function Dashboard() {
             {org.owner_id === currentUser && (
               <Card>
                 <Txt size={23} bold>
-                  Acesso individual da equipe
+                  {tr("Acesso individual da equipe")}
                 </Txt>
                 <Txt muted>
-                  Convide pelo email. Escolha as lojas e as funções. A permissão
-                  de catálogo altera informações compartilhadas entre lojas.
+                  {tr(
+                    "Convide pelo email. Escolha as lojas e as funções. A permissão de catálogo altera informações compartilhadas entre lojas.",
+                  )}
                 </Txt>
                 <Field
-                  label="Email do funcionário"
+                  label={tr("Email do funcionário")}
                   value={staffEmail}
                   onChangeText={setStaffEmail}
                   autoCapitalize="none"
                 />
                 <Row>
                   {[
-                    ["catalogue", "Cadastro compartilhado"],
-                    ["products", "Preço e publicação"],
-                    ["orders", "Pedidos"],
-                    ["stock", "Estoque"],
-                    ["settings", "Configurações"],
-                    ["reports", "Relatórios"],
+                    ["catalogue", tr("Cadastro compartilhado")],
+                    ["products", tr("Preço e publicação")],
+                    ["orders", tr("Pedidos")],
+                    ["stock", tr("Estoque")],
+                    ["settings", tr("Configurações")],
+                    ["reports", tr("Relatórios")],
                   ].map(([id, label]) => (
                     <Button
                       key={id}
@@ -1479,10 +1579,10 @@ export default function Dashboard() {
                       });
                       const json = await response.json();
                       if (!response.ok) throw new Error(json.error);
-                    }, "Convite enviado. Acesso concedido conforme as funções selecionadas.")
+                    }, tr("Convite enviado. Acesso concedido conforme as funções selecionadas."))
                   }
                 >
-                  Convidar funcionário
+                  {tr("Convidar funcionário")}
                 </Button>
               </Card>
             )}
@@ -1491,13 +1591,15 @@ export default function Dashboard() {
                 <Txt selectable bold>
                   {m.email ||
                     (m.user_id === currentUser
-                      ? "Seu acesso"
-                      : "Email não disponível")}
+                      ? tr("Seu acesso")
+                      : tr("Email não disponível"))}
                 </Txt>
-                <Badge>{m.active === false ? "Inativo" : "Ativo"}</Badge>
+                <Badge>
+                  {m.active === false ? tr("Inativo") : tr("Ativo")}
+                </Badge>
                 <Txt muted>
                   {m.role === "owner"
-                    ? "Proprietário"
+                    ? tr("Proprietário")
                     : m.permissions.join(", ")}
                 </Txt>
                 {m.role !== "owner" && org.owner_id === currentUser && (
@@ -1508,15 +1610,19 @@ export default function Dashboard() {
                       onPress={() => setMemberConfirm(m)}
                     >
                       {m.active === false
-                        ? "Reativar acesso"
-                        : "Inativar acesso"}
+                        ? tr("Reativar acesso")
+                        : tr("Inativar acesso")}
                     </Button>
                     {memberConfirm?.id === m.id && (
                       <>
                         <Txt muted>
                           {m.active === false
-                            ? "Restaurar o acesso com as lojas e permissões anteriores?"
-                            : "Bloquear o acesso desta pessoa à empresa? A conta e o histórico serão preservados."}
+                            ? tr(
+                                "Restaurar o acesso com as lojas e permissões anteriores?",
+                              )
+                            : tr(
+                                "Bloquear o acesso desta pessoa à empresa? A conta e o histórico serão preservados.",
+                              )}
                         </Txt>
                         <Row>
                           <Button
@@ -1532,20 +1638,22 @@ export default function Dashboard() {
                                   setMemberConfirm(null);
                                 },
                                 m.active === false
-                                  ? "Acesso reativado."
-                                  : "Acesso inativado.",
+                                  ? tr("Acesso reativado.")
+                                  : tr("Acesso inativado."),
                               )
                             }
                           >
-                            Confirmar{" "}
-                            {m.active === false ? "reativação" : "inativação"}
+                            {tr("Confirmar")}{" "}
+                            {m.active === false
+                              ? tr("reativação")
+                              : tr("inativação")}
                           </Button>
                           <Button
                             secondary
                             disabled={busy}
                             onPress={() => setMemberConfirm(null)}
                           >
-                            Cancelar
+                            {tr("Cancelar")}
                           </Button>
                         </Row>
                       </>
@@ -1559,16 +1667,16 @@ export default function Dashboard() {
         {tab === "billing" && billingChoice && chosenPlan && (
           <Card>
             <Txt size={22} bold>
-              Confirmar assinatura {chosenPlan.name}
+              {tr("Confirmar assinatura")} {chosenPlan.name}
             </Txt>
             <Txt>
-              {money(chosenPlan.price_cents)} / mês. Renovação automática até o
-              cancelamento.
+              {formatMoney(chosenPlan.price_cents)}{" "}
+              {tr("/ mês. Renovação automática até o cancelamento.")}
             </Txt>
             <Txt muted>
-              Você pode cancelar a renovação no painel. O acesso ao período já
-              pago permanece até o vencimento. Mudanças de plano seguem as
-              condições dos termos.
+              {tr(
+                "Você pode cancelar a renovação no painel. O acesso ao período já pago permanece até o vencimento. Mudanças de plano seguem as condições dos termos.",
+              )}
             </Txt>
             <Checkbox
               label={legalCopy[lang].renewal}
@@ -1588,7 +1696,7 @@ export default function Dashboard() {
                   setRenewalAccepted(false);
                 }}
               >
-                Continuar com a assinatura
+                {tr("Continuar com a assinatura")}
               </Button>
               <Button
                 secondary
@@ -1598,7 +1706,7 @@ export default function Dashboard() {
                   setRenewalAccepted(false);
                 }}
               >
-                Voltar
+                {tr("Voltar")}
               </Button>
             </Row>
           </Card>
@@ -1606,38 +1714,48 @@ export default function Dashboard() {
         {tab === "billing" && (
           <>
             {!billingEnabled && (
-              <Notice message="Cobrança desativada durante os testes. Nenhum pagamento será iniciado por esta tela. Você pode testar os recursos disponíveis no plano atual." />
+              <Notice
+                message={tr(
+                  "Cobrança desativada durante os testes. Nenhum pagamento será iniciado por esta tela. Você pode testar os recursos disponíveis no plano atual.",
+                )}
+              />
             )}
             <Card>
               <Txt size={24} bold>
-                Plano {currentPlan?.name}
+                {tr("Plano")} {tr(currentPlan?.name ?? "")}
               </Txt>
               <Txt muted>
-                Armazenamento: {(usage / 1024 ** 2).toFixed(1)} MB /{" "}
+                {tr("Armazenamento:")} {(usage / 1024 ** 2).toFixed(1)} MB /{" "}
                 {((currentPlan?.storage_bytes ?? 0) / 1024 ** 2).toFixed(0)} MB
               </Txt>
               {subscription && (
                 <>
                   <Txt>
-                    Status:{" "}
+                    {tr("Status:")}{" "}
                     {(
                       {
-                        pending: "Aguardando pagamento",
-                        active: "Ativa",
-                        past_due: "Pagamento em atraso",
-                        cancelled: "Renovação encerrada",
-                        expired: "Encerrada",
+                        pending: tr("Aguardando pagamento"),
+                        active: tr("Ativa"),
+                        past_due: tr("Pagamento em atraso"),
+                        cancelled: tr("Renovação encerrada"),
+                        expired: tr("Encerrada"),
                       } as Record<string, string>
                     )[subscription.status] || subscription.status}
                   </Txt>
                   <Txt>
-                    Período pago até:{" "}
+                    {tr("Período pago até:")}{" "}
                     {subscription.paid_until
-                      ? new Date(subscription.paid_until).toLocaleDateString()
-                      : "Pagamento pendente"}
+                      ? new Date(subscription.paid_until).toLocaleDateString(
+                          lang === "pt" ? "pt-BR" : lang,
+                        )
+                      : tr("Pagamento pendente")}
                   </Txt>
                   {subscription.cancel_at_period_end && (
-                    <Notice message="Cancelamento agendado para o fim do período pago." />
+                    <Notice
+                      message={tr(
+                        "Cancelamento agendado para o fim do período pago.",
+                      )}
+                    />
                   )}
                 </>
               )}
@@ -1649,12 +1767,13 @@ export default function Dashboard() {
                     disabled={busy}
                     onPress={() => billing("sync")}
                   >
-                    Atualizar situação da assinatura
+                    {tr("Atualizar situação da assinatura")}
                   </Button>
                 )}
               <Txt muted>
-                A redução preserva seus cadastros e limita a publicação. Falhas
-                de renovação têm sete dias para regularização.
+                {tr(
+                  "A redução preserva seus cadastros e limita a publicação. Falhas de renovação têm sete dias para regularização.",
+                )}
               </Txt>
             </Card>
             <Row style={{ alignItems: "stretch" }}>
@@ -1663,19 +1782,21 @@ export default function Dashboard() {
                 .map((p) => (
                   <Card key={p.id} style={{ flex: 1, minWidth: 230 }}>
                     <Txt size={24} bold>
-                      {p.name}
+                      {tr(p.name)}
                     </Txt>
                     <Txt size={30} bold>
-                      {money(p.price_cents)}
+                      {formatMoney(p.price_cents)}
                       <Txt muted size={13}>
-                        /mês
+                        {tr("/mês")}
                       </Txt>
                     </Txt>
                     <Txt>
-                      {p.stores_limit} lojas · {p.products_limit} produtos
+                      {p.stores_limit} {tr("lojas ·")} {p.products_limit}{" "}
+                      {tr("produtos")}
                     </Txt>
                     <Txt>
-                      {p.users_limit} usuários · {p.photos_limit} fotos/produto
+                      {p.users_limit} {tr("usuários ·")} {p.photos_limit}{" "}
+                      {tr("fotos/produto")}
                     </Txt>
                     {p.id !== org.plan_id && org.owner_id === currentUser && (
                       <Button
@@ -1688,8 +1809,8 @@ export default function Dashboard() {
                         }
                       >
                         {p.price_cents > (currentPlan?.price_cents ?? 0)
-                          ? "Escolher plano"
-                          : "Reduzir na renovação"}
+                          ? tr("Escolher plano")
+                          : tr("Reduzir na renovação")}
                       </Button>
                     )}
                   </Card>
@@ -1703,7 +1824,7 @@ export default function Dashboard() {
                   disabled={busy}
                   onPress={() => billing("cancel")}
                 >
-                  Cancelar renovação ao fim do período pago
+                  {tr("Cancelar renovação ao fim do período pago")}
                 </Button>
               )}
           </>
@@ -1716,22 +1837,19 @@ export default function Dashboard() {
             }
           />
         )}
-        {tab === "account" && <Profile />}
+        {tab === "account" && <Profile languagePicker={languagePicker} />}
         {tab === "account" && (
           <Card>
             <Txt size={24} bold>
               {t.account}
             </Txt>
             <Txt muted>
-              A desativação encerra seu acesso e interrompe as próximas
-              renovações. Se você for proprietário, a empresa ficará
-              indisponível para os clientes e para a equipe. Lojas, produtos,
-              pedidos e histórico poderão ser recuperados por 90 dias pelo
-              administrador. Depois, dados dispensáveis serão removidos;
-              registros com obrigação de conservação terão tratamento separado.
+              {tr(
+                "A desativação encerra seu acesso e interrompe as próximas renovações. Se você for proprietário, a empresa ficará indisponível para os clientes e para a equipe. Lojas, produtos, pedidos e histórico poderão ser recuperados por 90 dias pelo administrador. Depois, dados dispensáveis serão removidos; registros com obrigação de conservação terão tratamento separado.",
+              )}
             </Txt>
             <Field
-              label="Digite DESATIVAR para confirmar"
+              label={tr("Digite DESATIVAR para confirmar")}
               value={confirmDelete}
               onChangeText={setConfirmDelete}
             />
@@ -1754,7 +1872,7 @@ export default function Dashboard() {
                 })
               }
             >
-              Desativar minha conta
+              {tr("Desativar minha conta")}
             </Button>
           </Card>
         )}
@@ -1762,14 +1880,14 @@ export default function Dashboard() {
         {tab === "admin" && (
           <Card>
             <Txt size={24} bold>
-              Administração INNEXA
+              {tr("Administração INNEXA")}
             </Txt>
             <Button
               onPress={() =>
                 act(async () => setAdminData(await rpc("platform_overview")))
               }
             >
-              Atualizar indicadores gerais
+              {tr("Atualizar indicadores gerais")}
             </Button>
             {adminData && (
               <>
@@ -1809,10 +1927,10 @@ export default function Dashboard() {
                             const result = await response.json();
                             if (!response.ok) throw new Error(result.error);
                             setAdminData(await rpc("platform_overview"));
-                          }, "Conta reativada. A recorrência cancelada não foi reiniciada.")
+                          }, tr("Conta reativada. A recorrência cancelada não foi reiniciada."))
                         }
                       >
-                        Reativar conta e empresa
+                        {tr("Reativar conta e empresa")}
                       </Button>
                     ) : (
                       <Button
@@ -1826,7 +1944,7 @@ export default function Dashboard() {
                           )
                         }
                       >
-                        {o.blocked ? "Desbloquear" : "Bloquear"}
+                        {o.blocked ? tr("Desbloquear") : tr("Bloquear")}
                       </Button>
                     )}
                   </Row>
@@ -1889,14 +2007,15 @@ export default function Dashboard() {
                     {order.reference}
                   </Txt>
                   <Button secondary onPress={() => setOrder(null)}>
-                    Fechar
+                    {tr("Fechar")}
                   </Button>
                 </Row>
                 <Badge>{states[displayedOrderStage]}</Badge>
                 <Txt>{order.buyer_name}</Txt>
                 {order.fulfillment === "dine_in" && (
                   <Txt muted>
-                    Mesa {order.table_number} · {maskCpf(order.buyer_cpf || "")}
+                    {tr("Mesa")} {order.table_number} ·{" "}
+                    {maskCpf(order.buyer_cpf || "")}
                   </Txt>
                 )}
                 <Txt muted>
@@ -1912,8 +2031,11 @@ export default function Dashboard() {
                     </Txt>
                     <Txt>
                       {i.unit_price_cents == null
-                        ? "Sob consulta"
-                        : money(i.unit_price_cents * i.quantity)}
+                        ? tr("Sob consulta")
+                        : formatMoney(
+                            i.unit_price_cents * i.quantity,
+                            selected?.currency,
+                          )}
                     </Txt>
                     <Txt muted>{i.note}</Txt>
                     {i.stock_deducted > i.stock_restored && (
@@ -1928,21 +2050,24 @@ export default function Dashboard() {
                         }
                       >
                         {restore.includes(i.id)
-                          ? "✓ Devolver ao cancelar"
-                          : "Não devolver ao cancelar"}
+                          ? tr("✓ Devolver ao cancelar")
+                          : tr("Não devolver ao cancelar")}
                       </Button>
                     )}
                   </Card>
                 ))}
                 <Txt bold>
-                  Total estimado:{" "}
-                  {money(order.subtotal_cents + order.delivery_fee_cents)}
-                  {order.has_inquiry ? " + sob consulta" : ""}
+                  {tr("Total estimado:")}{" "}
+                  {formatMoney(
+                    order.subtotal_cents + order.delivery_fee_cents,
+                    selected?.currency,
+                  )}
+                  {order.has_inquiry ? tr(" + sob consulta") : ""}
                 </Txt>
                 <Row style={{ alignItems: "flex-end" }}>
                   <View style={{ flex: 1, minWidth: 170 }}>
                     <OrderStatusSelect
-                      label="Fase do pedido"
+                      label={tr("Fase do pedido")}
                       value={nextOrderStatus || displayedOrderStage}
                       options={orderStageOptions}
                       disabled={busy}
@@ -1955,29 +2080,33 @@ export default function Dashboard() {
                       danger={nextOrderStatus === "cancelled"}
                       onPress={() => orderStatus(nextOrderStatus)}
                     >
-                      Salvar fase
+                      {tr("Salvar fase")}
                     </Button>
                   )}
                 </Row>
                 {!followingStage ? (
                   <Txt muted size={12}>
-                    Pedido encerrado. As fases estão disponíveis para consulta.
+                    {tr(
+                      "Pedido encerrado. As fases estão disponíveis para consulta.",
+                    )}
                   </Txt>
                 ) : nextOrderStatus &&
                   nextOrderStatus !== displayedOrderStage &&
                   !canSaveOrderStage ? (
                   <Txt muted size={12}>
-                    A partir de {states[displayedOrderStage]}, você pode avançar
-                    para {states[followingStage]} ou cancelar o pedido.
+                    {tr("A partir de")} {states[displayedOrderStage]}
+                    {tr(", você pode avançar para")} {states[followingStage]}{" "}
+                    {tr("ou cancelar o pedido.")}
                   </Txt>
                 ) : null}
                 <Txt muted size={12}>
-                  Ao cancelar, apenas os itens marcados serão devolvidos ao
-                  estoque.
+                  {tr(
+                    "Ao cancelar, apenas os itens marcados serão devolvidos ao estoque.",
+                  )}
                 </Txt>
                 {["confirmed", "preparing", "ready"].includes(order.status) && (
                   <Button secondary onPress={() => setEditingOrder(true)}>
-                    Editar itens e quantidades
+                    {tr("Editar itens e quantidades")}
                   </Button>
                 )}
                 <Notice message={error} error />

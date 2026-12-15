@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import { usePlanBlocked } from "./PlanAccess";
 import React, { useEffect, useState } from "react";
 import { View, Image, Platform } from "react-native";
@@ -13,6 +14,7 @@ export function StoreAppearance({
   store: Record<string, any>;
   onSaved: () => void;
 }) {
+  const tr = usePanelCopy();
   const [palette, setPalette] = useState(
     paletteFor(store.store_settings?.palette, store.primary_color),
   );
@@ -82,22 +84,24 @@ export function StoreAppearance({
   const controls = (
     <>
       <Txt muted size={12}>
-        Defina as cinco cores. Personalização disponível nos planos compatíveis.
+        {tr(
+          "Defina as cinco cores. Personalização disponível nos planos compatíveis.",
+        )}
       </Txt>
       {(
         Object.entries({
-          background: "Fundo",
-          buttons: "Botões",
-          cards: "Cards",
-          text: "Texto principal",
-          subtext: "Texto secundário",
+          background: tr("Fundo"),
+          buttons: tr("Botões"),
+          cards: tr("Cards"),
+          text: tr("Texto principal"),
+          subtext: tr("Texto secundário"),
         }) as [keyof StorePalette, string][]
       ).map(([key, label]) => (
         <Row key={key}>
           {Platform.OS === "web" ? (
             React.createElement("input", {
               type: "color",
-              "aria-label": `Selecionar cor: ${label}`,
+              "aria-label": `${tr("Selecionar cor: ")}${label}`,
               value: /^#[0-9a-f]{6}$/i.test(palette[key])
                 ? palette[key]
                 : "#ffffff",
@@ -137,10 +141,11 @@ export function StoreAppearance({
           />
         </Row>
       ))}
-      <Txt bold>Banners rotativos</Txt>
+      <Txt bold>{tr("Banners rotativos")}</Txt>
       <Txt muted size={12}>
-        Até 5 imagens, de até 2 MB cada. Prefira fotos horizontais. O nome e os
-        horários ficam sobre o degradê na parte inferior.
+        {tr(
+          "Até 5 imagens, de até 2 MB cada. Prefira fotos horizontais. O nome e os horários ficam sobre o degradê na parte inferior.",
+        )}
       </Txt>
       {banners.map((banner, index) => (
         <Card key={banner.id} style={{ padding: 10 }}>
@@ -150,7 +155,9 @@ export function StoreAppearance({
             resizeMode="cover"
           />
           <Row>
-            <Txt size={12}>Banner {index + 1}</Txt>
+            <Txt size={12}>
+              {tr("Banner")} {index + 1}
+            </Txt>
             {[-1, 1].map((direction) => (
               <Button
                 key={direction}
@@ -179,13 +186,13 @@ export function StoreAppearance({
               disabled={busy}
               onPress={() => setRemove(banner.id)}
             >
-              Remover
+              {tr("Remover")}
             </Button>
           </Row>
           {remove === banner.id && (
             <Row>
               <Txt muted size={12}>
-                Remover esta imagem?
+                {tr("Remover esta imagem?")}
               </Txt>
               <Button
                 disabled={busy}
@@ -194,15 +201,15 @@ export function StoreAppearance({
                     await api("DELETE", { id: banner.id });
                     await load();
                     setRemove("");
-                    setNotice("Banner removido.");
+                    setNotice(tr("Banner removido."));
                     onSaved();
                   })
                 }
               >
-                Confirmar remoção
+                {tr("Confirmar remoção")}
               </Button>
               <Button secondary onPress={() => setRemove("")}>
-                Manter
+                {tr("Manter")}
               </Button>
             </Row>
           )}
@@ -221,20 +228,20 @@ export function StoreAppearance({
             const image = chosen.assets[0];
             const blob = await (await fetch(image.uri)).blob();
             if (blob.size > 2 * 1024 * 1024)
-              throw new Error("Escolha uma imagem de até 2 MB.");
+              throw new Error(tr("Escolha uma imagem de até 2 MB."));
             const form = new FormData();
             form.append("storeId", store.id);
             form.append("image", blob, image.fileName || "banner.jpg");
             await api("POST", form);
             await load();
             setNotice(
-              "Imagem enviada. Salve a aparência após ajustar a ordem.",
+              tr("Imagem enviada. Salve a aparência após ajustar a ordem."),
             );
             onSaved();
           })
         }
       >
-        Adicionar imagem
+        {tr("Adicionar imagem")}
       </Button>
       <Notice message={error} error />
       <Notice message={notice} />
@@ -243,7 +250,7 @@ export function StoreAppearance({
         onPress={() =>
           act(async () => {
             if (Object.values(palette).some((v) => !/^#[0-9a-f]{6}$/i.test(v)))
-              throw new Error("Use cores no formato #123456.");
+              throw new Error(tr("Use cores no formato #123456."));
             await rpc("save_store", {
               shop: store.id,
               data: {
@@ -254,19 +261,19 @@ export function StoreAppearance({
                 banner_order: banners.map((v) => v.id),
               },
             });
-            setNotice("Aparência salva.");
+            setNotice(tr("Aparência salva."));
             onSaved();
           })
         }
       >
-        {busy ? "Salvando…" : "Salvar aparência"}
+        {busy ? tr("Salvando…") : tr("Salvar aparência")}
       </Button>
     </>
   );
   return (
     <Card>
       <Txt size={19} bold>
-        Aparência da vitrine
+        {tr("Aparência da vitrine")}
       </Txt>
       <StoreLogoEditor store={store} onSaved={onSaved} />
       {customizationBlocked ? (

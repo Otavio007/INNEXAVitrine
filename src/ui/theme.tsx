@@ -1,3 +1,4 @@
+import { usePanelCopy } from "../lib/panelCopy";
 import {
   planRequirementFromError,
   usePlanUpgrade,
@@ -327,6 +328,7 @@ export function Notice({
   error?: boolean;
   requirement?: PlanRequirement;
 }) {
+  const tr = usePanelCopy();
   const upgrade = usePlanUpgrade(
     requirement ?? (error ? planRequirementFromError(message) : undefined),
   );
@@ -350,12 +352,12 @@ export function Notice({
           </Txt>
           {upgrade.requestOwner && (
             <Txt style={{ color: "#a42236" }}>
-              Peça ao proprietário para alterar o plano.
+              {tr("Peça ao proprietário para alterar o plano.")}
             </Txt>
           )}
           {upgrade.onChange && (
             <Row>
-              <Button onPress={upgrade.onChange}>Mudar plano</Button>
+              <Button onPress={upgrade.onChange}>{tr("Mudar plano")}</Button>
             </Row>
           )}
         </View>
