@@ -15,6 +15,15 @@ import { useLocale } from "../lib/i18n";
 import { Badge, Card, Row, Txt, useCompact, useTheme } from "./theme";
 
 const motionStyles = `
+@media (prefers-reduced-motion: no-preference) {
+  [data-testid^="landing-login"] { transition: color 220ms ease; }
+}
+[data-testid="landing-login"]:is(:hover, :focus-visible) {
+  color: #2563EB !important;
+}
+[data-testid="landing-login-dark"]:is(:hover, :focus-visible) {
+  color: #93C5FD !important;
+}
 [data-testid^="showcase-phone-"] { transition: transform 220ms ease; }
 [data-testid="showcase-phone-catalogue"] { transform: rotate(-5deg); }
 [data-testid="showcase-phone-menu"] { transform: rotate(5deg); }
