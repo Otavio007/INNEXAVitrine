@@ -66,10 +66,12 @@ export async function publicPlans(): Promise<PublicPlan[]> {
 export function planBulletPoints(p: PublicPlan, lang: "pt" | "en" | "es") {
   const units =
     lang === "pt"
-      ? ["loja(s)", "produtos", "usuário(s)"]
+      ? ["loja", "produto", "usuário"]
       : lang === "es"
-        ? ["tienda(s)", "productos", "usuario(s)"]
-        : ["store(s)", "products", "user(s)"];
+        ? ["tienda", "producto", "usuario"]
+        : ["store", "product", "user"];
+  const count = (value: number, unit: string) =>
+    `${value} ${unit}${value === 1 ? "" : "s"}`;
   const names: Record<string, string[]> = {
     variants: ["Variações", "Variants", "Variantes"],
     addons: ["Adicionais", "Add-ons", "Adicionales"],
@@ -102,10 +104,12 @@ export function planBulletPoints(p: PublicPlan, lang: "pt" | "en" | "es") {
   };
   const index = lang === "pt" ? 0 : lang === "en" ? 1 : 2;
   return [
-    `${p.stores} ${units[0]}`,
-    `${p.products} ${units[1]}`,
-    `${p.users} ${units[2]}`,
-    `${Math.round(p.bytes / 1024 ** 2)} MB`,
+    count(p.stores, units[0]),
+    count(p.products, units[1]),
+    count(p.users, units[2]),
+    p.bytes % 1024 ** 3 === 0 && p.bytes > 0
+      ? `${p.bytes / 1024 ** 3} GB`
+      : `${Math.round(p.bytes / 1024 ** 2)} MB`,
     "WhatsApp + QR Code",
     ...p.features.map((f) => names[f]?.[index] ?? f),
   ];

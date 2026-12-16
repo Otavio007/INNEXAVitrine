@@ -5,20 +5,11 @@ import { FloatingWhatsApp } from "../ui/FloatingWhatsApp";
 import { View } from "react-native";
 import { router, useLoaderData } from "expo-router";
 import Head from "expo-router/head";
-import {
-  Page,
-  Row,
-  Txt,
-  Card,
-  Badge,
-  useCompact,
-  useTheme,
-  Notice,
-} from "../ui/theme";
+import { Page, Row, Txt, Card, Badge, useCompact, Notice } from "../ui/theme";
 import { Header } from "../ui/Header";
 import { useLocale } from "../lib/i18n";
-import { money } from "../domain/commerce";
-import { publicPlans, planBulletPoints } from "../lib/plans";
+import { PricingPlanTilt } from "../components/ui/pricing-plan-tilt";
+import { publicPlans } from "../lib/plans";
 import { LandingUseCases, LandingIntegration } from "../ui/LandingUseCases";
 import {
   LandingPhones,
@@ -36,7 +27,6 @@ export default function Landing() {
   const { plans, plansUnavailable } = useLoaderData<typeof loader>();
   const { t, lang } = useLocale();
   const compact = useCompact();
-  const { c } = useTheme();
   return (
     <View style={{ flex: 1 }}>
       <Page>
@@ -92,7 +82,7 @@ export default function Landing() {
         </View>
         <LandingAdminPreview />
         <View style={{ gap: 20, paddingVertical: 30 }}>
-          <Txt size={32} bold>
+          <Txt size={32} bold style={{ textAlign: "center" }}>
             {t.plans}
           </Txt>
           {plansUnavailable && (
@@ -106,55 +96,27 @@ export default function Landing() {
               }
             />
           )}
-          <Txt muted>
-            {lang === "pt"
-              ? "Assinaturas para negócios no Brasil. Escolha conforme sua operação cresce."
-              : lang === "es"
-                ? "Suscripciones para negocios en Brasil."
-                : "Subscriptions for businesses in Brazil."}
-          </Txt>
-          <Row style={{ alignItems: "stretch" }}>
-            {plans.map((p) => (
-              <Card
-                key={p.id}
-                style={{
-                  flex: 1,
-                  minWidth: 260,
-                  borderColor: p.id === "pro" ? c.primary : c.border,
-                  borderWidth: p.id === "pro" ? 2 : 1,
-                }}
-              >
-                <Badge>
-                  {p.name === "Gratuito" && lang !== "pt"
-                    ? lang === "en"
-                      ? "Free"
-                      : "Gratis"
-                    : p.name}
-                </Badge>
-                <Txt size={36} bold>
-                  {money(p.price)}
-                  <Txt muted size={13}>
-                    {" "}
-                    / {lang === "pt" ? "mês" : lang === "es" ? "mes" : "month"}
-                  </Txt>
-                </Txt>
-                {planBulletPoints(p, lang).map((v) => (
-                  <Txt key={v}>✓ {v}</Txt>
-                ))}
-                <SignupButton
-                  onPress={() =>
-                    router.push(
-                      p.id === "pro" || p.id === "business"
-                        ? { pathname: "/signup", params: { plan: p.id } }
-                        : "/signup",
-                    )
-                  }
-                >
-                  {t.start}
-                </SignupButton>
-              </Card>
-            ))}
-          </Row>
+          {!plansUnavailable && (
+            <>
+              <Txt muted style={{ textAlign: "center" }}>
+                {lang === "pt"
+                  ? "Planos mensais para negócios no Brasil. Altere ou cancele quando quiser."
+                  : lang === "es"
+                    ? "Planes mensuales para negocios en Brasil. Cambia o cancela cuando quieras."
+                    : "Monthly plans for businesses in Brazil. Change or cancel at any time."}
+              </Txt>
+              <PricingPlanTilt
+                plans={plans}
+                onSelect={(id) =>
+                  router.push(
+                    id === "free"
+                      ? "/signup"
+                      : { pathname: "/signup", params: { plan: id } },
+                  )
+                }
+              />
+            </>
+          )}
         </View>
         <LandingIntegration />
         <Card>
