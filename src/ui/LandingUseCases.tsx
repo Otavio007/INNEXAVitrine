@@ -7,7 +7,7 @@ import { demoShops } from "../data/demo";
 import { whatsappLink } from "../domain/commerce";
 import { Badge, Card, Row, Txt, useTheme } from "./theme";
 
-const content = {
+export const content = {
   pt: {
     eyebrow: "PARA O SEU TIPO DE NEGÓCIO",
     title: "Veja como a vitrine entra na sua rotina.",
