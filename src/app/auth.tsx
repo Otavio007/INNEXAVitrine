@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { LegalLinks } from "../ui/LegalLinks";
 import { router, useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, View, Pressable } from "react-native";
+import LoginView from "../ui/LoginView";
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  Pressable,
+} from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   brand,
@@ -159,6 +166,25 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
       setBusy(false);
     }
   }
+  if (login && Platform.OS === "web")
+    return (
+      <LoginView
+        email={email}
+        setEmail={setEmail}
+        password={password}
+        setPassword={setPassword}
+        busy={busy}
+        error={error}
+        message={msg}
+        plan={requestedPlan}
+        submit={submit}
+        forgot={() => {
+          setError("");
+          setMsg("");
+          setMode("forgot");
+        }}
+      />
+    );
   return (
     <>
       <Svg
@@ -178,7 +204,10 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
         <Rect width="100%" height="100%" fill="url(#authBlue)" />
       </Svg>
       <ScrollView
-        style={{ flex: 1, backgroundColor: dark ? brand.deep + "44" : "transparent" }}
+        style={{
+          flex: 1,
+          backgroundColor: dark ? brand.deep + "44" : "transparent",
+        }}
         contentContainerStyle={{ flexGrow: 1 }}
       >
         <View
