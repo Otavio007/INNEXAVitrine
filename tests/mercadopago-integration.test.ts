@@ -197,10 +197,32 @@ test("Mercado Pago: checkout individual, webhooks assinados, renovação, cancel
       return structuredClone(payments[url.pathname.split("/").pop()!]);
     throw Error("Unexpected API request " + path);
   };
-  const handler = createBillingWebhook({ store: () => store, client });
-  async function event(type: string, id: string, valid = true) {
+  const handler = createBillingWebhook({
+    queue: {
+      start: async ({ event_key, resource_id, topic }) =>
+        (
+          await db.query<any>(
+            "select public.billing_event_start($1,$2,$3) ok",
+            [event_key, resource_id, topic],
+          )
+        ).rows[0].ok,
+      finish: async (key, status) =>
+        (
+          await db.query<any>("select public.billing_event_finish($1,$2) ok", [
+            key,
+            status,
+          ])
+        ).rows[0].ok,
+      alert: async () => {},
+    },
+    store: () => store,
+    client,
+  });
+  let serial = 0;
+  async function event(type: string, id: string, valid = true, repeat = false) {
     const ts = String(clock),
-      requestId = "request-" + type + "-" + id;
+      requestId =
+        "request-" + type + "-" + id + "-" + (repeat ? serial : ++serial);
     const signature = createHmac("sha256", "integration-fixture-secret")
       .update(
         "id:" +
@@ -237,6 +259,14 @@ test("Mercado Pago: checkout individual, webhooks assinados, renovação, cancel
   );
   assert.equal(calls, 0);
   assert.equal((await event("subscription_preapproval", "mp-pro")).status, 200);
+  const beforeDuplicate = calls;
+  assert.deepEqual(
+    await (
+      await event("subscription_preapproval", "mp-pro", true, true)
+    ).json(),
+    { ok: true, duplicate: true },
+  );
+  assert.equal(calls, beforeDuplicate);
   assert.equal(await orgPlan(), "free");
   provider.status = "authorized";
   clock += 1000;

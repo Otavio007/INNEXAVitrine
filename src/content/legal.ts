@@ -2,6 +2,14 @@ export const legalDocuments = {
   pt: {
     privacy: [
       [
+        "Telefone e histórico",
+        "Cada loja pode exigir telefone. Ao solicitar, mesmo antes de enviar a mensagem no WhatsApp, o número é registrado para organizar pedidos, consultar compras e prestar atendimento pós-venda. A mensagem inclui o telefone informado. O proprietário e a equipe autorizada acessam dados conforme a loja e a função. Em planos pagos, pedidos com o mesmo telefone compartilham um cadastro por empresa, inclusive se pessoas diferentes usarem o número. Sem telefone, apenas o pedido é registrado. Não usamos o número para campanhas.",
+      ],
+      [
+        "Prazos e revisão",
+        "Contamos 12 meses desde a última solicitação, mesmo cancelada, em qualquer loja da empresa. No Gratuito excluímos o telefone, com 30 dias de transição para números já inativos na redução de plano. Nos planos pagos o proprietário tem 30 dias após o aviso para justificar a conservação ou remover o contato. Sem revisão, removemos cadastro, telefone, endereço e notas dos pedidos. Uma nova solicitação reinicia a contagem. O nome original pode permanecer nos pedidos para histórico comercial, atendimento e divergências, com revisão anual e remoção quando desnecessário, salvo conservação legal. O CPF completo e a máscara seguem prazo próprio.",
+      ],
+      [
         "Responsável e contato",
         "A INNEXA Vitrine é oferecida por Otávio Ribeiro, CNPJ 64.937.218/0001-50. Contato para acesso, correção, informações e eliminação de dados: otavioribeiroame@gmail.com. Suporte: +55 19 99520-3113.",
       ],
@@ -39,6 +47,10 @@ export const legalDocuments = {
       ],
     ],
     terms: [
+      [
+        "Dados de clientes",
+        "O lojista deve documentar a base legal de cada finalidade, exigir apenas dados necessários, limitar acessos e atender direitos dos titulares. Revise nomes anualmente e contatos sinalizados em 30 dias. Não use os telefones para campanhas.",
+      ],
       [
         "Fornecedor e serviço",
         "Otávio Ribeiro, CNPJ 64.937.218/0001-50, oferece a INNEXA Vitrine para catálogos e cardápios digitais. Contato: otavioribeiroame@gmail.com e +55 19 99520-3113. O serviço permite publicar conteúdo, registrar solicitações, gerenciar pedidos e os recursos disponíveis no plano.",
@@ -94,6 +106,14 @@ export const legalDocuments = {
   en: {
     privacy: [
       [
+        "Phone and history",
+        "Each shop can require a phone number. We record it when you submit, before WhatsApp opens, for order management, purchase history and after-sales service. The message includes it. Owners and authorised staff have access according to role and shop. Paid plans group requests by phone across the business, even for shared numbers. Without a phone only the order is recorded. No marketing.",
+      ],
+      [
+        "Retention",
+        "After 12 months from the last request across shops, even if cancelled, Free deletes the phone with a 30-day grace period for already inactive numbers on downgrade. Paid plans allow 30 days after notice to justify retention or delete. Without review we remove the contact, phone, address and notes. New requests reset inactivity. Original order names may remain for commercial records, support and disputes, reviewed annually and removed when unnecessary unless legally retained. The CPF and mask have a separate deadline.",
+      ],
+      [
         "Controller and contact",
         "INNEXA Vitrine is provided by Otávio Ribeiro, CNPJ 64.937.218/0001-50. For privacy requests, access, correction and deletion: otavioribeiroame@gmail.com. Support: +55 19 99520-3113.",
       ],
@@ -127,6 +147,10 @@ export const legalDocuments = {
       ],
     ],
     terms: [
+      [
+        "Customer data",
+        "Document the legal basis for each purpose, minimise data, restrict access and honour individual rights. Review names annually and flagged contacts within 30 days. Do not use phone numbers for marketing.",
+      ],
       [
         "Provider and service",
         "Otávio Ribeiro, CNPJ 64.937.218/0001-50, provides INNEXA Vitrine for digital catalogues and menus. Contact: otavioribeiroame@gmail.com; +55 19 99520-3113. Available features and limits depend on your plan.",
@@ -174,6 +198,14 @@ export const legalDocuments = {
   es: {
     privacy: [
       [
+        "Teléfono e historial",
+        "Cada tienda puede exigir teléfono. Se registra al solicitar, antes de abrir WhatsApp, para organizar pedidos, consultar compras y prestar atención posventa. Se incluye en el mensaje. Acceden el titular y personal autorizado según tienda y función. En planes de pago agrupamos pedidos por teléfono en la empresa, incluso números compartidos. Sin teléfono solo se registra el pedido. Sin marketing.",
+      ],
+      [
+        "Conservación",
+        "Tras 12 meses desde la última solicitud en cualquier tienda, incluso cancelada, Gratis elimina el teléfono con 30 días de gracia para números ya inactivos al bajar de plan. En planes de pago hay 30 días desde el aviso para justificar o eliminar. Sin revisión eliminamos contacto, teléfono, dirección y notas. Una nueva solicitud reinicia el plazo. Los nombres originales pueden mantenerse en pedidos para historial comercial, atención y controversias, con revisión anual y eliminación cuando sean innecesarios salvo conservación legal. El CPF y la máscara tienen plazo propio.",
+      ],
+      [
         "Responsable y contacto",
         "INNEXA Vitrine es ofrecida por Otávio Ribeiro, CNPJ 64.937.218/0001-50. Privacidad, acceso, corrección y eliminación: otavioribeiroame@gmail.com. Soporte: +55 19 99520-3113.",
       ],
@@ -207,6 +239,10 @@ export const legalDocuments = {
       ],
     ],
     terms: [
+      [
+        "Datos de clientes",
+        "Documenta la base jurídica de cada fin, limita datos y permisos y respeta los derechos. Revisa nombres anualmente y contactos señalados en 30 días. No uses teléfonos para campañas.",
+      ],
       [
         "Proveedor",
         "Otávio Ribeiro, CNPJ 64.937.218/0001-50, ofrece INNEXA Vitrine para catálogos y menús digitales. Contacto: otavioribeiroame@gmail.com y +55 19 99520-3113. Funciones y límites dependen del plan.",

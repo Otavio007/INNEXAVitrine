@@ -1,12 +1,9 @@
+import { cronAuthorized } from "../../../supabase/functions/_cron";
 import { serverDb, failure } from "../../server/db";
 import { mp } from "../../server/mercadopago";
 export async function POST(request: Request) {
   const secret = process.env.ENTITLEMENTS_CRON_SECRET;
-  if (
-    !secret ||
-    secret.length < 32 ||
-    request.headers.get("authorization") !== `Bearer ${secret}`
-  )
+  if (!secret || secret.length < 32 || !cronAuthorized(request, secret))
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   if (process.env.PRIVACY_RETENTION_ENABLED !== "true")
     return Response.json({ error: "Retenção não ativada." }, { status: 503 });

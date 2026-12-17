@@ -46,7 +46,12 @@ test("Restaurante: CPF e mesa obrigatórios, idempotência, soma sem duplicaçã
       whatsapp: "5519999999999",
       published: true,
       segment: "food",
-      settings: { pickup: false, delivery: false, cart_enabled: true },
+      settings: {
+        pickup: false,
+        delivery: false,
+        phone_required: true,
+        cart_enabled: true,
+      },
     },
   ]);
   const product = (
@@ -78,9 +83,18 @@ test("Restaurante: CPF e mesa obrigatórios, idempotência, soma sem duplicaçã
     },
   ]);
   await db.exec("reset role;set request.jwt.claim.role='service_role';");
+  assert.equal(
+    (
+      await db.query<any>(
+        "select public.public_store('mesa-teste')->>'phoneRequired' as flag",
+      )
+    ).rows[0].flag,
+    "true",
+  );
   const lines = [{ productId: product, quantity: 2, addonIds: [] }],
     buyer = {
       name: "Cliente teste",
+      phone: "+55 (19) 99999-8888",
       cpf: "529.982.247-25",
       tableNumber: 4,
       fulfillment: "delivery",
@@ -120,6 +134,11 @@ test("Restaurante: CPF e mesa obrigatórios, idempotência, soma sem duplicaçã
     buyer,
     lines,
   ]);
+  assert.equal(
+    (await db.query<any>("select buyer_phone from public.orders limit 1"))
+      .rows[0].buyer_phone,
+    "5519999998888",
+  );
   await db.query("select public.create_request($1,gen_random_uuid(),$2,$3)", [
     shop,
     { ...buyer, tableNumber: 5 },
@@ -140,6 +159,11 @@ test("Restaurante: CPF e mesa obrigatórios, idempotência, soma sem duplicaçã
   const bills = (
     await db.query<any>("select public.dining_bills($1) data", [shop])
   ).rows[0].data;
+  assert.equal(
+    (await db.query<any>("select buyer_cpf_masked from public.orders limit 1"))
+      .rows[0].buyer_cpf_masked,
+    "***.***.247-25",
+  );
   assert.equal(bills.length, 2);
   assert.equal(bills[0].order_count, 2);
   assert.equal(bills[0].total_cents, 4000);

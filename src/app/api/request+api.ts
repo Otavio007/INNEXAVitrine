@@ -1,3 +1,4 @@
+import { requestIp } from "../../server/db";
 import { serverDb, body, failure, sameOrigin } from "../../server/db";
 import { maskCpf } from "../../domain/dining";
 import {
@@ -8,12 +9,15 @@ import {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    const ip = requestIp(request);
+    if (!ip)
+      return Response.json(
+        { error: "Origem não identificada." },
+        { status: 400 },
+      );
     const input = await body(request);
     const db = serverDb();
-    const ip =
-      request.headers.get("x-vercel-forwarded-for")?.split(",")[0] ??
-      request.headers.get("x-forwarded-for")?.split(",")[0] ??
-      "local";
+
     const { data: allowed, error: rateError } = await db.rpc(
       "consume_request_limit",
       { bucket: `request:${input.storeId}:${ip}`, maximum: 12, seconds: 600 },
@@ -71,6 +75,7 @@ export async function POST(request: Request) {
               : order.stores.locale === "es"
                 ? "Recogida en el local"
                 : "Retirada no local",
+        order.buyer_phone ? "Tel: +" + order.buyer_phone : "",
         order.payment_preference,
         order.buyer_note,
       ]

@@ -49,11 +49,34 @@ export async function requireOrgAccess(
   });
   if (error || !data) throw new Error("Sem acesso a esta organização.");
 }
+export function appOrigin(httpsOnly = false) {
+  const raw = process.env.APP_URL?.trim();
+  if (raw)
+    try {
+      const u = new URL(raw);
+      if (
+        (u.protocol === "https:" || (!httpsOnly && u.protocol === "http:")) &&
+        !u.username &&
+        !u.password &&
+        u.pathname === "/" &&
+        !u.search &&
+        !u.hash
+      )
+        return u.origin;
+    } catch {}
+  throw new Error("Origem não autorizada.");
+}
 export function sameOrigin(request: Request) {
-  const allowed = process.env.APP_URL;
-  const origin = request.headers.get("origin");
-  if (origin && allowed && origin !== new URL(allowed).origin)
+  if (request.headers.get("origin") !== appOrigin())
     throw new Error("Origem não autorizada.");
+}
+export function checkUploadLength(request: Request) {
+  const length = request.headers.get("content-length");
+  if (!length || !/^\d+$/.test(length) || Number(length) > 2200000)
+    throw new Error("Envio inválido. Escolha uma imagem de até 2 MB.");
+}
+export function requestIp(request: Request) {
+  return request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim();
 }
 export async function body(request: Request) {
   if (Number(request.headers.get("content-length")) > 64000)

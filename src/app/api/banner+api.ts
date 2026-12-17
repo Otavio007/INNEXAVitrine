@@ -1,3 +1,4 @@
+import { checkUploadLength } from "../../server/db";
 import {
   authenticated,
   requireOrgAccess,
@@ -8,6 +9,7 @@ import {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    checkUploadLength(request);
     const { db } = await authenticated(request);
     const form = (await request.formData()) as unknown as {
       get: (name: string) => unknown;

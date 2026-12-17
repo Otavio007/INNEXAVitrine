@@ -7277,3 +7277,553 @@ grant execute on function public.note_privacy_attempt(uuid,boolean) to service_r
 revoke all on function public.privacy_maintenance(), public.claim_privacy_purge(uuid),public.reactivate_account(uuid),public.erase_privacy_account(uuid),public.privacy_purge_queue(),public.finish_privacy_purge(uuid) from public,anon,authenticated;
 grant execute on function public.privacy_maintenance(), public.claim_privacy_purge(uuid),public.reactivate_account(uuid),public.erase_privacy_account(uuid),public.privacy_purge_queue(),public.finish_privacy_purge(uuid) to service_role;
 commit;
+
+
+-- Migration: 202612140021_inventory.sql
+begin;
+alter table public.stock_movements add column balance_before integer, add column balance_after integer;
+create index stock_movements_inventory_idx on public.stock_movements (store_product_id, created_at desc, id desc);
+drop policy tenant_read on public.stock_movements;
+create policy tenant_read on public.stock_movements for select to authenticated using (
+  exists(select 1 from public.store_products sp where sp.id=store_product_id
+    and public.can_access(sp.organization_id,'stock',sp.store_id)
+    and public.has_feature(sp.organization_id,'stock'))
+);
+create index orders_inventory_sales_idx on public.orders (store_id, confirmed_at) where status <> 'cancelled' and confirmed_at is not null;
+
+-- Each movement is inserted after its balance is updated in the same transaction.
+create function private.capture_stock_balance() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if new.variant_id is null then
+    select stock into strict new.balance_after from public.store_products where id=new.store_product_id;
+  else
+    select stock into strict new.balance_after from public.store_variants
+    where store_product_id=new.store_product_id and variant_id=new.variant_id;
+  end if;
+  new.created_at := clock_timestamp();
+  new.balance_before := new.balance_after - new.delta;
+  return new;
+end $$;
+create trigger capture_stock_balance before insert on public.stock_movements
+  for each row execute function private.capture_stock_balance();
+
+create or replace function public.adjust_stock(shop_product uuid, variant uuid, delta integer, reason_text text)
+returns void language plpgsql security definer set search_path='' as $$
+declare sp public.store_products;
+begin
+  select * into sp from public.store_products where id=shop_product for update;
+  if sp.id is null or not public.can_access(sp.organization_id,'stock',sp.store_id)
+    or not public.has_feature(sp.organization_id,'stock') then raise exception 'Sem permissão'; end if;
+  if sp.stock_mode='untracked' then raise exception 'Produto sem controle de estoque'; end if;
+  if delta is null or delta=0 or length(trim(coalesce(reason_text,''))) not between 3 and 500 then
+    raise exception 'Informe um movimento e um motivo de 3 a 500 caracteres';
+  end if;
+  if variant is null and exists(select 1 from public.product_variants where product_id=sp.product_id) then
+    raise exception 'Selecione a variação para ajustar o estoque';
+  end if;
+  if variant is not null and not exists(
+    select 1 from public.product_variants v join public.store_variants sv on sv.variant_id=v.id
+    where v.id=variant and v.product_id=sp.product_id and sv.store_product_id=sp.id
+  ) then raise exception 'Variação de estoque inexistente nesta loja'; end if;
+  perform private.move_stock(sp.id,variant,delta,null,trim(reason_text));
+end $$;
+
+create function public.store_inventory(shop uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare org uuid; can_adjust boolean; can_report boolean; can_view boolean;
+begin
+  select organization_id into org from public.stores where id=shop;
+  if org is null or not public.can_access(org,'read',shop) then raise exception 'Sem permissão'; end if;
+  can_adjust := public.can_access(org,'stock',shop) and public.has_feature(org,'stock');
+  can_report := public.can_access(org,'reports',shop) and public.has_feature(org,'statistics');
+  can_view := can_adjust or (can_report and public.has_feature(org,'stock'));
+  return jsonb_build_object('can_adjust',can_adjust,'can_report',can_report,'can_view',can_view,'products',
+    case when can_view then (
+      select coalesce(jsonb_agg(to_jsonb(x) order by x.name,x.id),'[]') from (
+        select sp.id,p.name,p.sku,sp.low_stock,sp.stock_mode,
+          case when sp.stock_mode<>'untracked' and not exists(
+            select 1 from public.product_variants where product_id=p.id
+          ) then sp.stock end as stock,
+          (select coalesce(jsonb_agg(jsonb_build_object(
+            'id',v.id,'name',v.name,'sku',v.sku,'linked',sv.id is not null,
+            'stock',case when sp.stock_mode<>'untracked' then sv.stock end
+          ) order by v.name,v.id),'[]')
+          from public.product_variants v left join public.store_variants sv
+            on sv.variant_id=v.id and sv.store_product_id=sp.id
+          where v.product_id=p.id) as variants
+        from public.store_products sp join public.products p on p.id=sp.product_id
+        where sp.store_id=shop
+      ) x
+    ) else '[]'::jsonb end);
+end $$;
+
+create function public.store_inventory_sales(shop uuid, period_start timestamptz, period_end timestamptz)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare org uuid;
+begin
+  select organization_id into org from public.stores where id=shop;
+  if org is null or not public.can_access(org,'reports',shop) or not public.has_feature(org,'statistics') then
+    raise exception 'Relatórios exigem permissão e plano compatível';
+  end if;
+  if period_start is null or period_end is null or period_end <= period_start
+    or period_end-period_start > interval '366 days' then raise exception 'Período inválido'; end if;
+  return (
+    with quantities as (
+      select i.product_id, i.variant_id, coalesce(p.name,max(i.name)) name,
+        coalesce(v.name,max(i.variant_name)) variant_name, sum(i.quantity) units
+      from public.orders o join public.order_items i on i.order_id=o.id
+      left join public.products p on p.id=i.product_id
+      left join public.product_variants v on v.id=i.variant_id
+      where o.store_id=shop and o.status<>'cancelled'
+        and o.confirmed_at>=period_start and o.confirmed_at<period_end
+      group by i.product_id,i.variant_id,p.name,v.name
+    ),
+    ranked as (
+      select product_id,max(name) name,sum(units) units,
+        coalesce(jsonb_agg(jsonb_build_object('id',variant_id,'name',variant_name,'units',units)
+          order by units desc,variant_name,variant_id) filter (where variant_id is not null),'[]') variants
+      from quantities group by product_id order by units desc,name,product_id limit 20
+    )
+    select coalesce(jsonb_agg(to_jsonb(r) order by r.units desc,r.name,r.product_id),'[]') from ranked r
+  );
+end $$;
+
+create function public.inventory_history(shop_product uuid, selected_variant uuid, manual_only boolean,
+  before_time timestamptz default null, before_id uuid default null)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare sp public.store_products;
+begin
+  select * into sp from public.store_products where id=shop_product;
+  if sp.id is null or not public.can_access(sp.organization_id,'stock',sp.store_id)
+    or not public.has_feature(sp.organization_id,'stock') then raise exception 'Sem permissão'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id desc),'[]') from (
+    select m.id,m.created_at,m.delta,m.reason,m.balance_before,m.balance_after,
+      nullif(pr.full_name,'') actor, o.reference order_reference, v.name variant_name
+    from public.stock_movements m
+    left join public.profiles pr on pr.id=m.actor_id
+    left join public.orders o on o.id=m.order_id
+    left join public.product_variants v on v.id=m.variant_id
+    where m.store_product_id=sp.id
+      and (selected_variant is null or m.variant_id=selected_variant)
+      and (not manual_only or m.order_id is null)
+      and (before_time is null or (m.created_at,m.id)<(before_time,before_id))
+    order by m.created_at desc,m.id desc limit 31
+  ) x);
+end $$;
+
+revoke all on function public.store_inventory(uuid),
+  public.store_inventory_sales(uuid,timestamptz,timestamptz),
+  public.inventory_history(uuid,uuid,boolean,timestamptz,uuid) from public,anon;
+grant execute on function public.store_inventory(uuid),
+  public.store_inventory_sales(uuid,timestamptz,timestamptz),
+  public.inventory_history(uuid,uuid,boolean,timestamptz,uuid) to authenticated;
+
+create or replace function public.store_report(shop uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare org uuid;
+begin
+ select organization_id into org from public.stores where id=shop;
+ if not public.can_access(org,'reports',shop) or not public.has_feature(org,'statistics') then raise exception 'Relatórios exigem permissão e plano compatível'; end if;
+ return jsonb_build_object('views',(select count(*) from public.analytics_events where store_id=shop and event='store_view'),
+ 'requests',(select count(*) from public.orders where store_id=shop),
+ 'confirmed',(select count(*) from public.orders where store_id=shop and confirmed_at is not null and status<>'cancelled'),
+ 'top_products',(select coalesce(jsonb_agg(to_jsonb(x)),'[]') from (select p.name,count(*) views from public.analytics_events e join public.products p on p.id=e.product_id where e.store_id=shop and e.event='product_view' group by p.id,p.name order by views desc limit 10) x),
+
+ 'low_stock',(select coalesce(jsonb_agg(to_jsonb(x) order by x.name,x.id),'[]') from (
+   select sp.id,p.name,sp.stock,sp.low_stock,null::text variant_name
+   from public.store_products sp join public.products p on p.id=sp.product_id
+   where sp.store_id=shop and sp.stock_mode<>'untracked' and sp.stock<=sp.low_stock
+     and not exists(select 1 from public.product_variants where product_id=p.id)
+   union all
+   select sv.id,p.name,sv.stock,sp.low_stock,v.name variant_name
+   from public.store_products sp join public.products p on p.id=sp.product_id
+   join public.store_variants sv on sv.store_product_id=sp.id
+   join public.product_variants v on v.id=sv.variant_id and v.product_id=p.id
+   where sp.store_id=shop and sp.stock_mode<>'untracked' and sv.stock<=sp.low_stock
+ ) x),
+ 'advanced',case when public.has_feature(org,'advanced_reports') then jsonb_build_object('completed_value_cents',(select coalesce(sum(subtotal_cents+delivery_fee_cents),0) from public.orders where store_id=shop and status='completed' and not has_inquiry),
+ 'by_status',(select jsonb_object_agg(status,n) from(select status,count(*) n from public.orders where store_id=shop group by status)x)) else null end);
+end $$;
+
+create or replace function public.save_catalogue_product(org uuid,shop uuid,item uuid,data jsonb) returns uuid language plpgsql security definer set search_path='' as $$
+declare target uuid; category uuid; sp uuid; v jsonb; g jsonb; a jsonb; tier jsonb; variant uuid; chosen_group uuid; option_id uuid; variant_price integer; current_product public.products; image_id uuid; image_position integer:=0;
+begin
+ if not public.can_access(org,'products',shop) then raise exception 'Sem permissão para esta loja'; end if;
+ if not exists(select 1 from public.stores where id=shop and organization_id=org) then raise exception 'Loja inválida'; end if;
+ if public.can_access(org,'catalogue') then
+ if length(trim(coalesce(data->>'category','')))>0 then
+ select id into category from public.categories where organization_id=org and name=data->>'category' limit 1;
+ if category is null then insert into public.categories(organization_id,name) values(org,data->>'category') returning id into category; end if;
+ end if;
+ if item is null then
+ insert into public.products(organization_id,name,description,category_id,sku,unit,minimum_quantity,lead_time) values(org,data->>'name',coalesce(data->>'description',''),category,coalesce(data->>'sku',''),coalesce(data->>'unit','un'),(data->>'minimum_quantity')::integer,coalesce(data->>'lead_time','')) returning id into target;
+ else
+ update public.products set name=data->>'name',description=coalesce(data->>'description',''),category_id=category,sku=coalesce(data->>'sku',''),unit=coalesce(data->>'unit','un'),minimum_quantity=(data->>'minimum_quantity')::integer,lead_time=coalesce(data->>'lead_time','') where id=item and organization_id=org returning id into target;
+ if target is null then raise exception 'Produto inválido'; end if;
+ end if;
+ else
+ if item is null then raise exception 'Sem permissão de cadastro compartilhado'; end if;
+ select * into current_product from public.products where id=item and organization_id=org;
+ if current_product.id is null then raise exception 'Produto inválido'; end if;
+ if current_product.name is distinct from data->>'name' or current_product.description is distinct from data->>'description' then raise exception 'Sem permissão de cadastro compartilhado'; end if;
+ target:=item;
+ end if;
+ sp:=public.save_store_product(shop,target,data);
+ if data ? 'low_stock' then
+   if not public.can_access(org,'stock',shop) or not public.has_feature(org,'stock') then
+     raise exception 'Sem permissão de estoque';
+   end if;
+   if (data->>'low_stock') is null or (data->>'low_stock') !~ '^[0-9]+$' then
+     raise exception 'Informe um limite de estoque baixo válido';
+   end if;
+   update public.store_products set low_stock=(data->>'low_stock')::integer where id=sp;
+ end if;
+ if public.can_access(org,'catalogue') then
+ for v in select value from jsonb_array_elements(coalesce(data->'variants','[]')) loop
+ if not public.has_feature(org,'variants') then raise exception 'Variações exigem plano compatível'; end if;
+ variant:=nullif(v->>'id','')::uuid;
+ if variant is null then insert into public.product_variants(organization_id,product_id,name,sku) values(org,target,v->>'name',coalesce(v->>'sku','')) returning id into variant;
+ else update public.product_variants set name=v->>'name',sku=coalesce(v->>'sku','') where id=variant and product_id=target and organization_id=org; if not found then raise exception 'Variação inválida'; end if; end if;
+ variant_price:=case when nullif(v->>'price','') is not null then round(replace(v->>'price',',','.')::numeric*100)::integer end;
+ insert into public.store_variants(organization_id,store_product_id,variant_id,price_cents,available) values(org,sp,variant,variant_price,coalesce((v->>'available')::boolean,true))
+ on conflict(store_product_id,variant_id) do update set price_cents=excluded.price_cents,available=excluded.available;
+ if coalesce(nullif(v->>'delta','')::integer,0)<>0 then
+ if not public.can_access(org,'stock',shop) or not public.has_feature(org,'stock') then raise exception 'Sem permissão de estoque'; end if;
+ perform public.adjust_stock(sp,variant,(v->>'delta')::integer,v->>'stock_reason');
+ end if;
+ end loop;
+ if data ? 'removed_group_ids' then
+ delete from public.product_addon_groups where product_id=target and organization_id=org and group_id in (select value::uuid from jsonb_array_elements_text(data->'removed_group_ids'));
+ end if;
+ if data ? 'image_order' then
+ if jsonb_typeof(data->'image_order')<>'array' or jsonb_array_length(data->'image_order')<>(select count(*) from public.product_images where product_id=target) or (select count(distinct value) from jsonb_array_elements_text(data->'image_order'))<>jsonb_array_length(data->'image_order') then raise exception 'A lista de fotos mudou. Reabra o produto.'; end if;
+ for image_id in select value::uuid from jsonb_array_elements_text(data->'image_order') loop
+ update public.product_images set position=image_position where id=image_id and product_id=target and organization_id=org;
+ if not found then raise exception 'Foto inválida'; end if;
+ image_position:=image_position+1;
+ end loop;
+ end if;
+ for g in select value from jsonb_array_elements(coalesce(data->'groups','[]')) loop
+ if not public.has_feature(org,'addons') then raise exception 'Adicionais exigem plano compatível'; end if;
+ chosen_group:=nullif(g->>'id','')::uuid;
+ if chosen_group is null then insert into public.addon_groups(organization_id,name,minimum,maximum) values(org,g->>'name',(g->>'minimum')::integer,(g->>'maximum')::integer) returning id into chosen_group;
+ else update public.addon_groups set name=g->>'name',minimum=(g->>'minimum')::integer,maximum=(g->>'maximum')::integer where id=chosen_group and organization_id=org; if not found then raise exception 'Grupo inválido'; end if; end if;
+ insert into public.product_addon_groups(organization_id,product_id,group_id) values(org,target,chosen_group) on conflict(product_id,group_id) do nothing;
+ for a in select value from jsonb_array_elements(g->'options') loop
+ option_id:=nullif(a->>'id','')::uuid;
+ if option_id is null then insert into public.addon_options(organization_id,group_id,name,price_cents,available) values(org,chosen_group,a->>'name',(a->>'price_cents')::integer,coalesce((a->>'available')::boolean,true));
+ else update public.addon_options ao set name=a->>'name',price_cents=(a->>'price_cents')::integer,available=coalesce((a->>'available')::boolean,true) where ao.id=option_id and ao.group_id=chosen_group and ao.organization_id=org; end if;
+ end loop;
+ end loop;
+ end if;
+ if data ? 'tiers' and (jsonb_array_length(data->'tiers')>0 or coalesce((data->>'clear_tiers')::boolean,false)) then
+ if not public.has_feature(org,'quantity_prices') then raise exception 'Preços por quantidade exigem Business'; end if;
+ delete from public.product_quantity_prices where store_product_id=sp;
+ for tier in select value from jsonb_array_elements(data->'tiers') loop
+ insert into public.product_quantity_prices(organization_id,store_product_id,minimum,price_cents) values(org,sp,(tier->>'minimum')::integer,(tier->>'price_cents')::integer);
+ end loop;
+ end if;
+ if coalesce(nullif(data->>'stock_delta','')::integer,0)<>0 then
+ perform public.adjust_stock(sp,null,(data->>'stock_delta')::integer,data->>'stock_reason');
+ end if;
+ return target;
+end $$;
+
+commit;
+
+
+-- Migration: 202612140022_inventory_batch.sql
+begin;
+create function public.adjust_inventory_batch(shop uuid, changes jsonb, reason_text text)
+returns integer language plpgsql security definer set search_path='' as $$
+declare org uuid; entry record; sp public.store_products; current_balance integer; applied integer := 0;
+begin
+  select organization_id into org from public.stores where id=shop;
+  if org is null or not public.can_access(org,'stock',shop) or not public.has_feature(org,'stock') then
+    raise exception 'Sem permissão para ajustar o estoque';
+  end if;
+  if jsonb_typeof(changes) is distinct from 'array' then raise exception 'Informe os ajustes'; end if;
+  if jsonb_array_length(changes) not between 1 and 5000 then raise exception 'Informe entre 1 e 5000 ajustes'; end if;
+  if length(trim(coalesce(reason_text,''))) not between 3 and 500 then
+    raise exception 'Informe um motivo de 3 a 500 caracteres';
+  end if;
+  if exists (
+    select 1 from jsonb_to_recordset(changes) as x(product uuid, variant uuid, expected integer, quantity integer)
+    group by product, variant having count(*)>1
+  ) then raise exception 'Existem saldos duplicados'; end if;
+
+  for entry in select * from jsonb_to_recordset(changes)
+      as x(product uuid, variant uuid, expected integer, quantity integer)
+      order by product,variant loop
+    select * into sp from public.store_products where id=entry.product and store_id=shop for update;
+    if not found or sp.stock_mode='untracked' or entry.quantity is null or entry.expected is null then
+      raise exception 'Item de estoque inválido nesta loja';
+    end if;
+    if entry.variant is null then
+      if exists(select 1 from public.product_variants where product_id=sp.product_id) then
+        raise exception 'Informe o saldo de cada variação';
+      end if;
+      current_balance := sp.stock;
+    else
+      select sv.stock into current_balance
+      from public.store_variants sv join public.product_variants v on v.id=sv.variant_id
+      where sv.store_product_id=sp.id and sv.variant_id=entry.variant and v.product_id=sp.product_id
+      for update of sv;
+      if not found then raise exception 'Variação de estoque inexistente nesta loja'; end if;
+    end if;
+    if current_balance<>entry.expected then
+      raise exception 'O estoque de um dos itens mudou. Atualize a lista e confira os saldos antes de salvar.';
+    end if;
+    if entry.quantity<>current_balance then
+      perform public.adjust_stock(sp.id,entry.variant,entry.quantity-current_balance,reason_text);
+      applied := applied + 1;
+    end if;
+  end loop;
+  return applied;
+end $$;
+revoke all on function public.adjust_inventory_batch(uuid,jsonb,text) from public,anon;
+grant execute on function public.adjust_inventory_batch(uuid,jsonb,text) to authenticated;
+notify pgrst, 'reload schema';
+commit;
+
+
+-- Migration: 202612140023_pending_orders.sql
+begin;
+-- The UI groups both legacy pre-confirmation states as Pendente.
+create or replace function public.change_order(order_ref uuid, next_status text, restore_items uuid[] default '{}') returns void
+language plpgsql security definer set search_path='' as $$
+declare o public.orders; i public.order_items; sp public.store_products;
+begin
+ select * into o from public.orders where id=order_ref for update;
+ if o.id is null or not public.can_access(o.organization_id,'orders',o.store_id) then raise exception 'Sem permissão'; end if;
+ if o.status=next_status then return; end if;
+ if o.status in ('completed','cancelled') then raise exception 'Pedido encerrado'; end if;
+ if not ((o.status='initiated' and next_status in ('received','confirmed','cancelled')) or (o.status='received' and next_status in ('confirmed','cancelled'))
+ or (o.status='confirmed' and next_status in ('preparing','cancelled')) or (o.status='preparing' and next_status in ('ready','cancelled')) or (o.status='ready' and next_status in ('completed','cancelled'))) then raise exception 'Transição inválida'; end if;
+ for i in select * from public.order_items where order_id=o.id order by product_id,variant_id loop
+ select * into sp from public.store_products where store_id=o.store_id and product_id=i.product_id for update;
+ if next_status='confirmed' and sp.stock_mode<>'untracked' and public.has_feature(o.organization_id,'stock') then
+ perform private.move_stock(sp.id,i.variant_id,-i.quantity,o.id,'order_confirmed');
+ update public.order_items set stock_deducted=i.quantity where id=i.id;
+ elsif next_status='cancelled' and i.id=any(restore_items) and i.stock_deducted>i.stock_restored then
+ -- Restore based on the original movement, even if stock control was later disabled.
+ if i.variant_id is null then update public.store_products set stock=stock+i.stock_deducted-i.stock_restored where id=sp.id;
+ else update public.store_variants set stock=stock+i.stock_deducted-i.stock_restored where store_product_id=sp.id and variant_id=i.variant_id; end if;
+ insert into public.stock_movements(organization_id,store_product_id,variant_id,order_id,delta,reason,actor_id) values(o.organization_id,sp.id,i.variant_id,o.id,i.stock_deducted-i.stock_restored,'cancel_restore',auth.uid());
+ update public.order_items set stock_restored=stock_deducted where id=i.id;
+ end if;
+ end loop;
+ update public.orders set status=next_status,version=version+1,confirmed_at=case when next_status='confirmed' then now() else confirmed_at end where id=o.id;
+ insert into public.audit_logs(organization_id,actor_id,action,entity_id,before_data,after_data) values(o.organization_id,auth.uid(),'order_status',o.id,jsonb_build_object('status',o.status),jsonb_build_object('status',next_status,'restored',restore_items));
+end $$;
+commit;
+
+
+-- Migration: 202612160024_customers.sql
+begin;
+alter table public.orders add column buyer_cpf_masked text generated always as
+ (case when buyer_cpf is not null then '***.***.'||substr(buyer_cpf,7,3)||'-'||substr(buyer_cpf,10,2) end) stored,
+ add column buyer_phone text, add column name_removed boolean not null default false;
+alter table public.store_settings add column phone_required boolean not null default false;
+
+-- Replace table-wide access before granting the public order projection.
+revoke select on public.orders from public,anon,authenticated;
+revoke select (buyer_cpf) on public.orders from public,anon,authenticated;
+grant select (id,organization_id,store_id,reference,status,buyer_name,buyer_note,address,
+ fulfillment,payment_preference,subtotal_cents,delivery_fee_cents,has_inquiry,version,
+ confirmed_at,created_at,closed_at,buyer_cpf_masked,table_number,buyer_phone) on public.orders to authenticated;
+grant select on public.orders to service_role;
+drop policy tenant_read on public.orders;
+drop policy tenant_read on public.order_items;
+drop policy tenant_read on public.order_item_addons;
+create policy tenant_read on public.orders for select to authenticated
+ using(public.can_access(organization_id,'orders',store_id));
+create policy tenant_read on public.order_items for select to authenticated
+ using(exists(select 1 from public.orders o where o.id=order_id and public.can_access(o.organization_id,'orders',o.store_id)));
+create policy tenant_read on public.order_item_addons for select to authenticated
+ using(exists(select 1 from public.order_items i join public.orders o on o.id=i.order_id
+ where i.id=order_item_id and public.can_access(o.organization_id,'orders',o.store_id)));
+
+create table private.customers(
+ id uuid primary key default gen_random_uuid(),org uuid not null references public.organizations on delete cascade,
+ phone text not null, display_name text not null check(length(trim(display_name)) between 1 and 120),
+ last_request timestamptz not null, review_at timestamptz,review_reason text, reviewed_at timestamptz,
+ unique(org,phone));
+create table private.customer_settings(
+ org uuid primary key references public.organizations on delete cascade,
+ downgraded_at timestamptz,name_reviewed_at timestamptz);
+create index orders_by_contact on public.orders(organization_id,buyer_phone,created_at) where buyer_phone is not null;
+create function private.contact_request() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.buyer_phone is not null and exists(select 1 from public.organizations where id=new.organization_id and plan_id in ('pro','business')) then
+ insert into private.customers(org,phone,display_name,last_request) values(new.organization_id,new.buyer_phone,new.buyer_name,new.created_at)
+ on conflict(org,phone) do update set last_request=greatest(customers.last_request,excluded.last_request),review_at=null,review_reason=null,reviewed_at=null;
+ end if;
+ return new;
+end $$;
+create trigger contact_request after insert or update of buyer_phone on public.orders for each row execute function private.contact_request();
+
+create function private.customer_plan() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if old.plan_id=new.plan_id then return new; end if;
+ insert into private.customer_settings(org,downgraded_at) values(new.id,case when new.plan_id='free' then now() end)
+ on conflict(org) do update set downgraded_at=excluded.downgraded_at;
+ if new.plan_id in ('pro','business') and old.plan_id='free' then
+ insert into private.customers(org,phone,display_name,last_request)
+ select distinct on (buyer_phone) new.id,buyer_phone,buyer_name,max(created_at) over(partition by buyer_phone)
+ from public.orders where organization_id=new.id and buyer_phone is not null
+ order by buyer_phone,created_at,id
+ on conflict(org,phone) do update set last_request=excluded.last_request,review_at=null,reviewed_at=null,review_reason=null
+ where excluded.last_request>customers.last_request;
+ end if;
+ return new;
+end $$;
+create trigger customer_plan after update of plan_id on public.organizations for each row execute function private.customer_plan();
+
+-- Reuse the existing request transaction, pricing and idempotency branches.
+do $migration$
+declare def text;
+begin
+ def:=pg_get_functiondef('public.create_request(uuid,uuid,jsonb,jsonb)'::regprocedure);
+ def:=replace(def,'existing public.orders;', 'existing public.orders; phone text;');
+ def:=replace(def,'result:=private.create_request(shop,key,buyer,lines);',$patch$
+ phone:=nullif(regexp_replace(coalesce(buyer->>'phone',''),'[^0-9]','','g'),'');
+ if cfg.phone_required and phone is null then raise exception 'Informe o telefone'; end if;
+ if phone is not null and phone !~ '^[1-9][0-9]{9,14}$' then raise exception 'Telefone inválido'; end if;
+ result:=private.create_request(shop,key,buyer,lines);
+ if phone is not null then update public.orders set buyer_phone=phone where id=(result->>'id')::uuid; end if;
+ $patch$);
+ if position('cfg.phone_required' in def)=0 then raise exception 'create_request incompatível'; end if;
+ execute def;
+ def:=pg_get_functiondef('public.save_store(uuid,jsonb)'::regprocedure);
+ def:=replace(def,'return target;',$patch$if data->'settings' ? 'phone_required' then
+ update public.store_settings set phone_required=(data->'settings'->>'phone_required')::boolean where id=target;
+ end if; return target;$patch$);
+ execute def;
+ def:=pg_get_functiondef('public.public_store(text)'::regprocedure);
+ def:=replace(def,'''cartEnabled'',','''phoneRequired'',(select phone_required from public.store_settings where id=(result->>''id'')::uuid),''cartEnabled'',');
+ execute def;
+ def:=pg_get_functiondef('public.set_member(uuid,uuid,text[],uuid[],boolean)'::regprocedure);
+ execute replace(def,'''settings'',''reports'']','''settings'',''reports'',''customers'',''customers_edit'']');
+end $migration$;
+
+create function public.customer_list(company uuid,detail uuid default null) returns jsonb language sql stable security definer set search_path='' as $$
+ with visible as (
+ select c.id cid,c.display_name,c.phone,c.review_at,c.last_request,o.id,o.reference,o.status,o.store_id,
+ o.created_at,o.subtotal_cents+o.delivery_fee_cents amount,o.status in ('confirmed','preparing','ready','completed') sold,
+ s.name shop,s.currency,g.plan_id,g.owner_id=auth.uid() as owner
+ from private.customers c join public.organizations g on g.id=c.org
+ join public.orders o on o.organization_id=c.org and o.buyer_phone=c.phone
+ join public.stores s on s.id=o.store_id
+ where c.org=company and g.plan_id in ('pro','business') and (detail is null or c.id=detail)
+ and public.can_access(company,'customers',o.store_id)
+ ), totals as (
+ select cid,display_name,phone,currency,case when owner then review_at end review_at,
+ count(*) filter(where sold) purchases,coalesce(sum(amount) filter(where sold),0) total,
+ min(created_at) filter(where sold) first_sale,max(created_at) filter(where sold) last_sale,
+ case when detail is not null then jsonb_agg(jsonb_build_object('reference',reference,'shop',shop,'status',status,'date',created_at,'amount',amount) order by created_at desc)
+ filter(where public.can_access(company,'orders',store_id)) end history,
+ case when detail is not null and plan_id='business' then
+ (select jsonb_agg(to_jsonb(p)) from (select i.name,sum(i.quantity) quantity from visible v join public.order_items i on i.order_id=v.id where v.sold and v.cid=detail and v.currency=a.currency group by i.name order by sum(i.quantity) desc,i.name limit 5)p) end favorites
+ from visible a group by cid,display_name,phone,currency,owner,review_at,plan_id
+ ) select coalesce(jsonb_agg(to_jsonb(t) order by total desc,display_name),'[]') from totals t;
+$$;
+create function public.customer_action(company uuid,contact uuid,action text,value text default '') returns void
+language plpgsql security definer set search_path='' as $$
+declare c private.customers; owner boolean;
+begin
+ select owner_id=auth.uid() into owner from public.organizations where id=company and deactivated_at is null;
+ if not public.can_access(company,'read',null) then raise exception 'Sem acesso'; end if;
+ if action='names' and owner then
+ insert into private.customer_settings(org,name_reviewed_at) values(company,now()) on conflict(org) do update set name_reviewed_at=now();return;
+ end if;
+ if action='remove_name' and owner then
+ update public.orders set buyer_name='—',name_removed=true where organization_id=company and id=contact and status in ('completed','cancelled');return;
+ end if;
+ select * into c from private.customers where org=company and id=contact for update;
+ if not found or not exists(select 1 from public.organizations where id=company and plan_id in ('pro','business')) then raise exception 'Cadastro indisponível'; end if;
+ if action='rename' and exists(select 1 from public.orders o where organization_id=company and buyer_phone=c.phone and public.can_access(company,'customers',o.store_id) and public.can_access(company,'customers_edit',o.store_id)) then
+ update private.customers set display_name=trim(value) where id=contact;
+ elsif action='retain' and owner and c.review_at is not null and length(trim(value)) between 1 and 500 then
+ update private.customers set review_at=null,review_reason=trim(value),reviewed_at=now() where id=contact;
+ elsif action='erase' and owner then
+ perform private.erase_customer(company,c.phone);
+ else raise exception 'Ação indisponível';end if;
+end $$;
+create function private.erase_customer(company uuid,number_text text) returns void language plpgsql set search_path='' as $$
+begin
+ update public.order_items set note='' where order_id in (select id from public.orders where organization_id=company and buyer_phone=number_text);
+ update public.orders set buyer_phone=null,address='',buyer_note='' where organization_id=company and buyer_phone=number_text;
+ delete from private.customers where org=company and phone=number_text;
+end $$;
+create function public.customer_reminders(company uuid) returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('names',coalesce(s.name_reviewed_at,g.created_at)<=now()-interval '1 year',
+ 'deadline',case when s.downgraded_at>now()-interval '30 days' then s.downgraded_at+interval '30 days' end,
+ 'pending',(select count(*) from private.customers where org=company and review_at is not null and g.plan_id<>'free'),
+ 'urgent',(select count(*) from private.customers where org=company and review_at<=now()-interval '23 days' and g.plan_id<>'free'))
+ from public.organizations g left join private.customer_settings s on s.org=g.id
+ where g.id=company and g.owner_id=auth.uid() and public.can_access(company);
+$$;
+revoke all on function public.customer_reminders(uuid),public.customer_list(uuid,uuid),public.customer_action(uuid,uuid,text,text) from public,anon;
+grant execute on function public.customer_reminders(uuid),public.customer_list(uuid,uuid),public.customer_action(uuid,uuid,text,text) to authenticated;
+
+alter function public.privacy_maintenance() rename to privacy_maintenance_cpf;
+revoke all on function public.privacy_maintenance_cpf() from public,anon,authenticated,service_role;
+create function public.privacy_maintenance() returns integer language plpgsql security definer set search_path='' as $$
+declare n integer;r record;
+begin
+ if auth.role() is distinct from 'service_role' then raise exception 'Servidor obrigatório'; end if;
+ n:=public.privacy_maintenance_cpf();
+ update private.customers c set review_at=now()
+ from public.organizations g where g.id=c.org and g.plan_id in ('pro','business') and c.review_at is null
+ and greatest(c.last_request,c.reviewed_at)<=now()-interval '12 months';
+ for r in select c.* from private.customers c join public.organizations g on g.id=c.org
+ where c.review_at<=now()-interval '30 days' and g.plan_id in ('pro','business') for update of c loop
+ perform private.erase_customer(r.org,r.phone);
+ end loop;
+ for r in select o.organization_id,o.buyer_phone from public.orders o join public.organizations g on g.id=o.organization_id
+ left join private.customer_settings s on s.org=g.id where g.plan_id='free' and o.buyer_phone is not null
+ group by o.organization_id,o.buyer_phone,s.downgraded_at
+ having max(o.created_at)<=now()-interval '12 months' and (s.downgraded_at is null or s.downgraded_at<=now()-interval '30 days' or max(o.created_at)>s.downgraded_at-interval '12 months') loop
+ update public.orders set buyer_phone=null where organization_id=r.organization_id and buyer_phone=r.buyer_phone;
+ delete from private.customers where org=r.organization_id and phone=r.buyer_phone;
+ end loop;
+ return n;
+end $$;
+revoke all on function public.privacy_maintenance() from public,anon,authenticated;
+grant execute on function public.privacy_maintenance() to service_role;
+commit;
+
+
+-- Migration: 202612160025_billing_events.sql
+begin;
+alter table private.webhook_events add column resource text, add column failures int not null default 0,
+ add column next_at timestamptz, add column failed_at timestamptz, add column alerted_at timestamptz;
+create index webhook_due on private.webhook_events(next_at) where next_at is not null;
+create function public.billing_event_start(event_key text,resource_id text,topic text) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ insert into private.webhook_events(id,resource,payload,next_at) values(event_key,resource_id,jsonb_build_object('topic',topic),now()+interval '2 minutes') on conflict do nothing;
+ return found;
+end $$;
+create function public.billing_event_due() returns table(event_key text,resource_id text,topic text,alert boolean)
+language sql security definer set search_path='' as $$
+ with due as (select id from private.webhook_events where next_at<=now() order by next_at limit 5 for update skip locked)
+ update private.webhook_events w set next_at=now()+interval '2 minutes' from due where due.id=w.id
+ returning w.id,w.resource,w.payload->>'topic',w.failures>=4;
+$$;
+create function public.billing_event_finish(event_key text,outcome text) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ if outcome='success' then
+ update private.webhook_events set next_at=null,processed_at=now() where id=event_key;
+ elsif outcome='alerted' then
+ update private.webhook_events set next_at=null,alerted_at=now() where id=event_key;
+ elsif outcome='failed' then
+ update private.webhook_events set failures=failures+1,failed_at=coalesce(failed_at,now()),
+ next_at=case failures when 0 then now()+interval '1 minute' when 1 then failed_at+interval '5 minutes' when 2 then failed_at+interval '15 minutes' else now()+interval '2 minutes' end
+ where id=event_key and processed_at is null and alerted_at is null;
+ end if;
+ return exists(select from private.webhook_events where id=event_key and failures>=4 and processed_at is null and alerted_at is null);
+end $$;
+revoke all on function public.billing_event_start(text,text,text),public.billing_event_due(),public.billing_event_finish(text,text) from public,anon,authenticated;
+grant execute on function public.billing_event_start(text,text,text),public.billing_event_due(),public.billing_event_finish(text,text) to service_role;
+commit;

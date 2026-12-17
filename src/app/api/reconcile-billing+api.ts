@@ -1,3 +1,5 @@
+import { retryBillingEvents } from "../../server/billing-webhook";
+import { cronAuthorized } from "../../../supabase/functions/_cron";
 import { mp } from "../../server/mercadopago";
 import { billingLiveMode } from "../../server/billing-config";
 import { serverDb, failure } from "../../server/db";
@@ -18,7 +20,7 @@ async function reconcile(request: Request) {
       { error: "Agendamento não configurado." },
       { status: 503 },
     );
-  if (request.headers.get("authorization") !== "Bearer " + secret)
+  if (!cronAuthorized(request, secret))
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   try {
     const db = serverDb();
@@ -29,6 +31,12 @@ async function reconcile(request: Request) {
     });
     if (lock.error) throw lock.error;
     if (!lock.data) return Response.json({ ok: true, busy: true });
+    if (process.env.BILLING_WEBHOOKS_ENABLED === "true")
+      await retryBillingEvents(db).catch(() =>
+        console.error(
+          "Fila de notificações indisponível. Verifique a migração 025.",
+        ),
+      );
     const contracts = await db
       .from("subscriptions")
       .select("*")
@@ -57,14 +65,12 @@ async function reconcile(request: Request) {
           .from("subscriptions")
           .update({ last_synced_at: new Date().toISOString() })
           .eq("id", sub.id);
-        await db
-          .from("audit_logs")
-          .insert({
-            organization_id: sub.organization_id,
-            action: "billing_sync_failed",
-            entity_id: sub.id,
-            after_data: { code: "provider_verification_failed" },
-          });
+        await db.from("audit_logs").insert({
+          organization_id: sub.organization_id,
+          action: "billing_sync_failed",
+          entity_id: sub.id,
+          after_data: { code: "provider_verification_failed" },
+        });
         throw error;
       }
     }
@@ -77,4 +83,6 @@ async function reconcile(request: Request) {
   }
 }
 export const POST = reconcile;
-export const GET = reconcile;
+export function GET() {
+  return new Response(null, { status: 405, headers: { Allow: "POST" } });
+}

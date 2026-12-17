@@ -28,7 +28,12 @@ import {
 import { PanelLanguage } from "../ui/PanelLanguage";
 import { useLocale, PanelLocale, type Language } from "../lib/i18n";
 import { money } from "../domain/commerce";
-import { maskCpf } from "../domain/dining";
+import {
+  Customers,
+  CustomerReminders,
+  CustomerPermissions,
+  RemoveBuyerName,
+} from "../ui/Customers";
 import { ProductEditor } from "../ui/ProductEditor";
 import { OrderEditor } from "../ui/OrderEditor";
 import { InventoryPanel, Sales } from "../ui/Inventory";
@@ -195,6 +200,7 @@ function DashboardContent({
   const [storeLocale, setStoreLocale] = useState("pt-BR");
   const [instagram, setInstagram] = useState("");
   const [pickup, setPickup] = useState(true);
+  const [phoneRequired, setPhoneRequired] = useState(false);
   const [cartEnabled, setCartEnabled] = useState(true);
   const [showPrices, setShowPrices] = useState(true);
   const [hours, setHours] = useState<Record<string, string>>({});
@@ -217,12 +223,24 @@ function DashboardContent({
         membership?.permissions?.includes(permission) &&
         membership?.store_ids?.includes(shop)),
     );
+  const contactsReady = shops.some(
+    (s) => typeof s.store_settings?.phone_required === "boolean",
+  );
+  const canOrders = canAccessStore("orders"),
+    canCustomers =
+      contactsReady &&
+      ["pro", "business"].includes(org?.plan_id) &&
+      canAccessStore("customers");
   const canAccessReports = canAccessStore("reports");
   const canAccessStock = canAccessStore("stock") || canAccessReports;
   const nav: [DashboardTab, string][] = [
     ["overview", t.dashboard],
     ["inventory", tr("Inventário")],
-    ["orders", t.orders],
+    ...((canOrders ? [["orders", t.orders]] : []) as [DashboardTab, string][]),
+    ...((canCustomers ? [["customers", tr("Clientes")]] : []) as [
+      DashboardTab,
+      string,
+    ][]),
     ["stores", t.stores],
     ["products", t.products],
     ["categories", tr("Categorias")],
@@ -294,6 +312,23 @@ function DashboardContent({
       const storeId = preferred || shop || stores.data?.[0]?.id;
       setShops(stores.data ?? []);
       setShop(storeId ?? "");
+      const membersResult = await client
+        .from("organization_members")
+        .select("*")
+        .eq("organization_id", organization.id);
+      const canReadOrders =
+        !!results[2].data ||
+        organization.owner_id === session.session.user.id ||
+        membersResult.data?.some(
+          (m) =>
+            m.user_id === session.session.user.id &&
+            m.active &&
+            m.permissions?.includes("orders") &&
+            m.store_ids?.includes(storeId),
+        );
+      const ready = stores.data?.some(
+        (s) => typeof s.store_settings?.phone_required === "boolean",
+      );
       const data = await Promise.all([
         client
           .from("products")
@@ -302,16 +337,19 @@ function DashboardContent({
           )
           .eq("organization_id", organization.id)
           .order("created_at", { ascending: false }),
-        client
-          .from("orders")
-          .select("*,order_items(*,order_item_addons(*))")
-          .eq("store_id", storeId || "00000000-0000-0000-0000-000000000000")
-          .order("created_at", { ascending: false })
-          .limit(100),
-        client
-          .from("organization_members")
-          .select("*")
-          .eq("organization_id", organization.id),
+        canReadOrders
+          ? client
+              .from("orders")
+              .select(
+                "id,organization_id,store_id,reference,status,buyer_name,buyer_note,address,fulfillment,payment_preference,subtotal_cents,delivery_fee_cents,has_inquiry,version,confirmed_at,created_at,closed_at,table_number," +
+                  (ready ? "buyer_cpf_masked,buyer_phone," : "") +
+                  "order_items(*,order_item_addons(*))",
+              )
+              .eq("store_id", storeId || "00000000-0000-0000-0000-000000000000")
+              .order("created_at", { ascending: false })
+              .limit(100)
+          : { data: [], error: null },
+        membersResult,
         client
           .from("subscriptions")
           .select("*")
@@ -333,11 +371,7 @@ function DashboardContent({
       setOrders(data[1].data ?? []);
       if (
         stores.data?.find((s) => s.id === storeId)?.segment === "food" &&
-        data[2].data?.some(
-          (m) =>
-            m.user_id === session.session.user.id &&
-            (m.role === "owner" || m.permissions?.includes("orders")),
-        )
+        canReadOrders
       ) {
         const summary = await client.rpc("dining_bills", { shop: storeId });
         if (summary.error) throw summary.error;
@@ -375,7 +409,14 @@ function DashboardContent({
   }
   useEffect(() => {
     load();
-    fetch("/api/billing")
+    if (!configured) return;
+    db()
+      .auth.getSession()
+      .then(({ data }) =>
+        fetch("/api/billing", {
+          headers: { Authorization: "Bearer " + data.session?.access_token },
+        }),
+      )
       .then((response) => (response.ok ? response.json() : null))
       .then((value) => {
         setBillingEnabled(value?.enabled === true);
@@ -433,6 +474,7 @@ function DashboardContent({
     setStoreLocale(selected.locale);
     setInstagram(selected.instagram ?? "");
     setPickup(selected.store_settings?.pickup ?? true);
+    setPhoneRequired(!!selected.store_settings?.phone_required);
     setCartEnabled(selected.store_settings?.cart_enabled ?? true);
     setShowPrices(selected.store_settings?.show_prices ?? true);
     setHours(selected.store_settings?.hours ?? {});
@@ -537,6 +579,7 @@ function DashboardContent({
           instagram,
           settings: {
             show_prices: showPrices,
+            phone_required: phoneRequired,
             cart_enabled: cartEnabled,
             show_stock: stockVisible,
             delivery,
@@ -873,6 +916,9 @@ function DashboardContent({
         <Notice message={notice} />
         {tab === "overview" && (
           <>
+            {contactsReady && org.owner_id === currentUser && (
+              <CustomerReminders key={org.id} company={org.id} />
+            )}
             {canViewOverviewStats ? (
               <Reports
                 key={shop}
@@ -895,30 +941,32 @@ function DashboardContent({
             {canViewOverviewStats && (
               <Sales key={shop + "-sales"} store={shop} refresh={0} />
             )}
-            <Card>
-              <Txt bold>{tr("Solicitações recentes")}</Txt>
-              {orders.slice(0, 5).map((o) => (
-                <Pressable
-                  key={o.id}
-                  onPress={() => {
-                    setOrder(o);
-                    setNextOrderStatus("");
-                    setRestore([]);
-                  }}
-                >
-                  <Row style={{ justifyContent: "space-between" }}>
-                    <View>
-                      <Txt bold>{o.reference}</Txt>
-                      <Txt muted>{o.buyer_name}</Txt>
-                    </View>
-                    <Badge>{states[displayOrderStage(o.status)]}</Badge>
-                  </Row>
-                </Pressable>
-              ))}
-              {!orders.length && (
-                <Txt muted>{tr("Suas solicitações aparecerão aqui.")}</Txt>
-              )}
-            </Card>
+            {canOrders && (
+              <Card>
+                <Txt bold>{tr("Solicitações recentes")}</Txt>
+                {orders.slice(0, 5).map((o) => (
+                  <Pressable
+                    key={o.id}
+                    onPress={() => {
+                      setOrder(o);
+                      setNextOrderStatus("");
+                      setRestore([]);
+                    }}
+                  >
+                    <Row style={{ justifyContent: "space-between" }}>
+                      <View>
+                        <Txt bold>{o.reference}</Txt>
+                        <Txt muted>{o.buyer_name}</Txt>
+                      </View>
+                      <Badge>{states[displayOrderStage(o.status)]}</Badge>
+                    </Row>
+                  </Pressable>
+                ))}
+                {!orders.length && (
+                  <Txt muted>{tr("Suas solicitações aparecerão aqui.")}</Txt>
+                )}
+              </Card>
+            )}
             <Row>
               <Button
                 onPress={() => {
@@ -1048,7 +1096,17 @@ function DashboardContent({
             </View>
           </>
         )}
-        {tab === "orders" && (
+        {tab === "customers" && canCustomers && (
+          <Customers
+            key={org.id + shop}
+            company={org.id}
+            business={org.plan_id === "business"}
+            owner={org.owner_id === currentUser}
+            editable={canAccessStore("customers_edit")}
+            orders={canOrders}
+          />
+        )}
+        {tab === "orders" && canOrders && (
           <>
             {selected?.segment === "food" && (
               <>
@@ -1192,6 +1250,7 @@ function DashboardContent({
                   setHours({});
                   setDelivery(false);
                   setPickup(true);
+                  setPhoneRequired(false);
                   setCartEnabled(true);
                   setShowPrices(true);
                   setStockVisible(false);
@@ -1424,6 +1483,13 @@ function DashboardContent({
                           onChange={setStockVisible}
                         />
                       </Row>
+                      {contactsReady && (
+                        <Checkbox
+                          label={tr("Exigir telefone no pedido")}
+                          checked={phoneRequired}
+                          onChange={setPhoneRequired}
+                        />
+                      )}
                       <Txt bold>{tr("Pedidos pela vitrine")}</Txt>
                       <Row>
                         <Button
@@ -1523,6 +1589,12 @@ function DashboardContent({
                     ["catalogue", tr("Cadastro compartilhado")],
                     ["products", tr("Preço e publicação")],
                     ["orders", tr("Pedidos")],
+                    ...(contactsReady
+                      ? [
+                          ["customers", tr("Visualizar clientes")],
+                          ["customers_edit", tr("Editar clientes")],
+                        ]
+                      : []),
                     ["stock", tr("Estoque")],
                     ["settings", tr("Configurações")],
                     ["reports", tr("Relatórios")],
@@ -1533,8 +1605,21 @@ function DashboardContent({
                       onPress={() =>
                         setPermissions((p) =>
                           p.includes(id)
-                            ? p.filter((v) => v !== id)
-                            : [...p, id],
+                            ? p.filter(
+                                (v) =>
+                                  v !== id &&
+                                  (id !== "customers" ||
+                                    v !== "customers_edit"),
+                              )
+                            : [
+                                ...new Set([
+                                  ...p,
+                                  ...(id === "customers_edit"
+                                    ? ["customers"]
+                                    : []),
+                                  id,
+                                ]),
+                              ],
                         )
                       }
                     >
@@ -1604,6 +1689,13 @@ function DashboardContent({
                 </Txt>
                 {m.role !== "owner" && org.owner_id === currentUser && (
                   <>
+                    {contactsReady && m.active && (
+                      <CustomerPermissions
+                        member={m}
+                        company={org.id}
+                        refresh={() => void load()}
+                      />
+                    )}
                     <Button
                       secondary
                       disabled={busy}
@@ -1977,7 +2069,7 @@ function DashboardContent({
       )}
       <Modal
         transparent
-        visible={!!order}
+        visible={!!order && canOrders && order.store_id === shop}
         onRequestClose={() => setOrder(null)}
         animationType="fade"
       >
@@ -2012,10 +2104,32 @@ function DashboardContent({
                 </Row>
                 <Badge>{states[displayedOrderStage]}</Badge>
                 <Txt>{order.buyer_name}</Txt>
+                {order.buyer_phone && (
+                  <Button
+                    secondary
+                    onPress={() =>
+                      Linking.openURL("https://wa.me/" + order.buyer_phone)
+                    }
+                  >
+                    {tr("Chamar no WhatsApp") + " · +" + order.buyer_phone}
+                  </Button>
+                )}
+                {org.owner_id === currentUser &&
+                  contactsReady &&
+                  order.closed_at && (
+                    <RemoveBuyerName
+                      company={org.id}
+                      id={order.id}
+                      refresh={() => {
+                        setOrder(null);
+                        void load();
+                      }}
+                    />
+                  )}
                 {order.fulfillment === "dine_in" && (
                   <Txt muted>
                     {tr("Mesa")} {order.table_number} ·{" "}
-                    {maskCpf(order.buyer_cpf || "")}
+                    {order.buyer_cpf_masked || "—"}
                   </Txt>
                 )}
                 <Txt muted>
@@ -2115,7 +2229,7 @@ function DashboardContent({
           </ScrollView>
         </View>
       </Modal>
-      {editingOrder && order && (
+      {editingOrder && order && canOrders && order.store_id === shop && (
         <OrderEditor
           order={order}
           products={products}

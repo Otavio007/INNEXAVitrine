@@ -30,15 +30,20 @@ import {
 } from "../../domain/legal";
 import { planChange } from "../../domain/billing";
 import type { PlanId } from "../../domain/commerce";
-export function GET() {
-  return Response.json(
-    {
-      enabled: billingCreationEnabled(),
-      configurationIssues: billingConfigurationIssues(),
-      syncEnabled: process.env.BILLING_WEBHOOKS_ENABLED === "true",
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET(request: Request) {
+  const result: Record<string, unknown> = { enabled: billingCreationEnabled() };
+  if (request.headers.has("authorization")) {
+    try {
+      await authenticated(request);
+      result.syncEnabled = process.env.BILLING_WEBHOOKS_ENABLED === "true";
+      const admin = await userDb(request).rpc("is_platform_admin");
+      if (!admin.error && admin.data === true)
+        result.configurationIssues = billingConfigurationIssues();
+    } catch {
+      /* Public availability only. */
+    }
+  }
+  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(request: Request) {
   try {

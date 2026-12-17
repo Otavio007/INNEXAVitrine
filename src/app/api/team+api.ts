@@ -1,3 +1,4 @@
+import { appOrigin } from "../../server/db";
 import { authenticated, body, failure, sameOrigin } from "../../server/db";
 export async function GET(request: Request) {
   try {
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    const redirectTo = appOrigin(true) + "/auth?mode=reset";
     const { db, user } = await authenticated(request);
     const data = await body(request);
     const { data: org } = await db
@@ -66,6 +68,8 @@ export async function POST(request: Request) {
       data.permissions.some(
         (p: string) =>
           ![
+            "customers",
+            "customers_edit",
             "catalogue",
             "products",
             "orders",
@@ -86,16 +90,26 @@ export async function POST(request: Request) {
     )
       throw new Error("Loja inválida.");
     // The server does not enumerate existing users or reveal whether an email is registered.
-    const { data: invite, error } = await db.auth.admin.inviteUserByEmail(
-      data.email,
-      { redirectTo: `${process.env.APP_URL}/auth?mode=reset` },
-    );
-    if (error) throw error;
+
+    let invitedId: string;
+    try {
+      const { data: invite, error } = await db.auth.admin.inviteUserByEmail(
+        data.email,
+        { redirectTo },
+      );
+      if (error || !invite?.user) throw new Error();
+      invitedId = invite.user.id;
+    } catch {
+      return Response.json(
+        { error: "Não foi possível enviar o convite." },
+        { status: 400 },
+      );
+    }
     const { error: memberError } = await db
       .from("organization_members")
       .insert({
         organization_id: org.id,
-        user_id: invite.user.id,
+        user_id: invitedId,
         permissions: data.permissions,
         store_ids: data.stores,
         role: "staff",

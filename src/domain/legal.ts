@@ -1,4 +1,4 @@
-export const LEGAL_VERSION = "2026-12-12";
+export const LEGAL_VERSION = "2026-12-16";
 export const SUPPORT_PHONE = "5519995203113";
 export const PRIVACY_EMAIL = "otavioribeiroame@gmail.com";
 export const SUPPLIER = "Otávio Ribeiro — CNPJ 64.937.218/0001-50";

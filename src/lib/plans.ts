@@ -111,6 +111,22 @@ export function planBulletPoints(p: PublicPlan, lang: "pt" | "en" | "es") {
       ? `${p.bytes / 1024 ** 3} GB`
       : `${Math.round(p.bytes / 1024 ** 2)} MB`,
     "WhatsApp + QR Code",
+    ...(p.id === "free"
+      ? []
+      : [
+          ["Gestão de clientes", "Customer management", "Gestión de clientes"][
+            index
+          ],
+        ]),
+    ...(p.id === "business"
+      ? [
+          [
+            "Ranking e favoritos por cliente",
+            "Customer ranking and favourites",
+            "Ranking y favoritos por cliente",
+          ][index],
+        ]
+      : []),
     ...p.features.map((f) => names[f]?.[index] ?? f),
   ];
 }

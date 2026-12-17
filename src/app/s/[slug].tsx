@@ -112,6 +112,7 @@ function Storefront({ shop }: { shop: Shop }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [buyer, setBuyer] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
   const [cpf, setCpf] = useState("");
   const [tableNumber, setTableNumber] = useState("");
   const [address, setAddress] = useState("");
@@ -208,6 +209,25 @@ function Storefront({ shop }: { shop: Shop }) {
     setError("");
     setNotice("");
     if (!cartEnabled) return;
+    const raw = phoneInput.trim(),
+      digits = raw.replace(/\D/g, "");
+    const phone =
+      !raw.startsWith("+") && /^\d{10,11}$/.test(digits)
+        ? "55" + digits
+        : digits;
+    if (
+      (shop.phoneRequired || raw) &&
+      (!/^[1-9]\d{9,14}$/.test(phone) || !/^\+?[\d() .-]+$/.test(raw))
+    ) {
+      setError(
+        lang === "pt"
+          ? "Informe um telefone válido com DDD."
+          : lang === "en"
+            ? "Enter a valid phone number with area code."
+            : "Ingresa un teléfono válido con código de área.",
+      );
+      return;
+    }
     if (food) {
       try {
         validateDiningBuyer(buyer, cpf, tableNumber);
@@ -240,10 +260,11 @@ function Storefront({ shop }: { shop: Shop }) {
           buyer: food
             ? {
                 ...validateDiningBuyer(buyer, cpf, tableNumber),
+                phone,
                 note,
                 fulfillment: "dine_in",
               }
-            : { name: buyer, note, address, fulfillment, payment },
+            : { name: buyer, note, address, fulfillment, payment, phone },
           lines: cart,
         }),
       });
@@ -695,6 +716,40 @@ function Storefront({ shop }: { shop: Shop }) {
                     }}
                     maxLength={120}
                   />
+                  {(shop.phoneRequired !== undefined ||
+                    shop.id.startsWith("demo-")) && (
+                    <>
+                      <Field
+                        label={
+                          (lang === "pt"
+                            ? "Telefone"
+                            : lang === "en"
+                              ? "Phone"
+                              : "Teléfono") +
+                          (shop.phoneRequired
+                            ? " *"
+                            : lang === "en"
+                              ? " (optional)"
+                              : " (opcional)")
+                        }
+                        value={phoneInput}
+                        onChangeText={(v) => {
+                          setPhoneInput(v);
+                          setWa("");
+                          setRequestKey("");
+                        }}
+                        maxLength={24}
+                        placeholder="+55 (19) 99999-9999"
+                      />
+                      <Txt muted>
+                        {lang === "pt"
+                          ? "Usado para organizar pedidos, histórico e pós-venda. Incluído na mensagem do WhatsApp."
+                          : lang === "en"
+                            ? "For orders, purchase history and after-sales service. Included in the WhatsApp message."
+                            : "Para pedidos, historial y posventa. Se incluye en el mensaje de WhatsApp."}
+                      </Txt>
+                    </>
+                  )}
                   {food ? (
                     <>
                       <Field

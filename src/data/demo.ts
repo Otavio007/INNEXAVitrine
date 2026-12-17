@@ -20,6 +20,7 @@ export type Shop = {
   hours: Record<string, string>;
   delivery: boolean;
   pickup: boolean;
+  phoneRequired?: boolean;
   cartEnabled?: boolean;
   deliveryFee: number;
   brand: boolean;
@@ -264,5 +265,10 @@ export const demoShops: Record<string, Shop> = {
   },
 };
 
-export const consultationDemo = { ...demoShops["casa-do-cafe"], id: "demo-menu-consulta", slug: "cardapio-consulta", cartEnabled: false };
+export const consultationDemo = {
+  ...demoShops["casa-do-cafe"],
+  id: "demo-menu-consulta",
+  slug: "cardapio-consulta",
+  cartEnabled: false,
+};
 demoShops["cardapio-consulta"] = consultationDemo;

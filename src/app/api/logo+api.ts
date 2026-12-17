@@ -1,3 +1,4 @@
+import { checkUploadLength } from "../../server/db";
 import {
   authenticated,
   userDb,
@@ -50,9 +51,8 @@ async function clean(
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    checkUploadLength(request);
     const { db } = await authenticated(request);
-    if (Number(request.headers.get("content-length")) > 2200000)
-      throw new Error("Escolha uma logo de até 2 MB.");
     const form = (await request.formData()) as unknown as {
       get: (name: string) => unknown;
     };
@@ -88,12 +88,10 @@ export async function POST(request: Request) {
       .select("id")
       .single();
     if (record.error) throw record.error;
-    const upload = await db.storage
-      .from("catalogue")
-      .upload(path, buffer, {
-        contentType: png ? "image/png" : jpeg ? "image/jpeg" : "image/webp",
-        upsert: false,
-      });
+    const upload = await db.storage.from("catalogue").upload(path, buffer, {
+      contentType: png ? "image/png" : jpeg ? "image/jpeg" : "image/webp",
+      upsert: false,
+    });
     if (upload.error) {
       await db.from("store_banners").delete().eq("id", record.data.id);
       throw upload.error;

@@ -2,6 +2,11 @@ import { useLocale } from "./i18n";
 
 // Portuguese source text maps to English and Spanish labels.
 const translations: Record<string, readonly [string, string]> = {
+  Clientes: ["Customers", "Clientes"],
+  "Exigir telefone no pedido": ["Require phone number", "Exigir teléfono"],
+  "Visualizar clientes": ["View customers", "Ver clientes"],
+  "Editar clientes": ["Edit customers", "Editar clientes"],
+  "Chamar no WhatsApp": ["Chat on WhatsApp", "Contactar por WhatsApp"],
   "Peça ao proprietário para alterar o plano.": [
     "Ask the owner to change the plan.",
     "Pide al propietario que cambie el plan.",
