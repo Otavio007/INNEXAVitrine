@@ -20,9 +20,9 @@ import {
   Page,
   Row,
   Txt,
-  Button,
+  Button as BaseButton,
   Card,
-  Field,
+  Field as BaseField,
   Badge,
   Notice,
   useCompact,
@@ -44,6 +44,36 @@ import { StoreProducts } from "../../ui/StoreProducts";
 import { StoreBanner } from "../../ui/StoreBanner";
 import { ProductPhoto } from "../../ui/ProductPhoto";
 
+function Button({ style, ...props }: React.ComponentProps<typeof BaseButton>) {
+  return (
+    <BaseButton
+      {...props}
+      style={{
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        minHeight: 35,
+        ...style,
+      }}
+    />
+  );
+}
+function Field({ style, ...props }: React.ComponentProps<typeof BaseField>) {
+  const compact = useCompact();
+  return (
+    <BaseField
+      {...props}
+      style={[
+        {
+          minHeight: props.multiline ? 54 : 35,
+          paddingVertical: 6,
+          paddingHorizontal: 9,
+          fontSize: compact ? 16 : 14,
+        },
+        style,
+      ]}
+    />
+  );
+}
 export async function loader(
   _request: unknown,
   params: Record<string, string | string[]>,
@@ -442,13 +472,13 @@ function Storefront({ shop }: { shop: Shop }) {
           >
             <ScrollView
               style={{
-                maxWidth: 680,
+                maxWidth: 560,
                 width: "100%",
                 maxHeight: "94%",
                 backgroundColor: c.surface,
                 borderRadius: 22,
               }}
-              contentContainerStyle={{ padding: 24, gap: 18 }}
+              contentContainerStyle={{ padding: compact ? 14 : 18, gap: 12 }}
             >
               {selected && (
                 <>
@@ -462,7 +492,7 @@ function Storefront({ shop }: { shop: Shop }) {
                     uri={selected.images[photoIndex]}
                     label={selected.name}
                     style={{
-                      height: compact ? 220 : 320,
+                      height: compact ? 178 : 250,
                       width: "100%",
                       borderRadius: 14,
                     }}
@@ -503,7 +533,7 @@ function Storefront({ shop }: { shop: Shop }) {
                     {selected.name}
                   </Txt>
                   <Txt muted>{selected.description}</Txt>
-                  <Txt size={24} bold>
+                  <Txt size={20} bold>
                     {selected.inquiry
                       ? t.inquiry
                       : fmt(selected.salePrice ?? selected.price)}
@@ -567,7 +597,7 @@ function Storefront({ shop }: { shop: Shop }) {
                             )
                           }
                           style={{
-                            padding: 14,
+                            padding: 10,
                             borderRadius: 10,
                             borderWidth: 1,
                             borderColor: addons.includes(a.id)
@@ -628,17 +658,17 @@ function Storefront({ shop }: { shop: Shop }) {
             <ScrollView
               style={{
                 width: "100%",
-                maxWidth: 560,
+                maxWidth: 480,
                 backgroundColor: c.surface,
               }}
               contentContainerStyle={{
-                padding: 24,
-                gap: 20,
+                padding: compact ? 14 : 18,
+                gap: 13,
                 paddingBottom: 60,
               }}
             >
               <Row style={{ justifyContent: "space-between" }}>
-                <Txt size={27} bold>
+                <Txt size={21} bold>
                   {t.cart}
                 </Txt>
                 <Button secondary onPress={() => setBasket(false)}>
@@ -653,12 +683,12 @@ function Storefront({ shop }: { shop: Shop }) {
                   q = quoteLine(p, line);
                 } catch {}
                 return (
-                  <Card key={line.key} style={{ padding: 16 }}>
+                  <Card key={line.key} style={{ padding: 12 }}>
                     <Row style={{ alignItems: "flex-start" }}>
                       <ProductPhoto
                         uri={p.images[0]}
                         label={p.name}
-                        style={{ width: 70, height: 70, borderRadius: 8 }}
+                        style={{ width: 58, height: 58, borderRadius: 8 }}
                       />
                       <View style={{ flex: 1, gap: 5 }}>
                         <Txt bold>{p.name}</Txt>
