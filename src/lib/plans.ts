@@ -64,69 +64,114 @@ export async function publicPlans(): Promise<PublicPlan[]> {
   }));
 }
 export function planBulletPoints(p: PublicPlan, lang: "pt" | "en" | "es") {
-  const units =
-    lang === "pt"
-      ? ["loja", "produto", "usuário"]
-      : lang === "es"
-        ? ["tienda", "producto", "usuario"]
-        : ["store", "product", "user"];
+  const tr = (pt: string, en: string, es: string) =>
+    lang === "pt" ? pt : lang === "en" ? en : es;
   const count = (value: number, unit: string) =>
-    `${value} ${unit}${value === 1 ? "" : "s"}`;
-  const names: Record<string, string[]> = {
-    variants: ["Variações", "Variants", "Variantes"],
-    addons: ["Adicionais", "Add-ons", "Adicionales"],
-    stock: [
-      "Controle de estoque",
-      "Inventory control",
-      "Control de inventario",
-    ],
-    customization: [
-      "Personalização completa",
-      "Full customisation",
-      "Personalización completa",
-    ],
-    statistics: ["Estatísticas", "Statistics", "Estadísticas"],
-    remove_brand: [
-      "Sem marca INNEXA",
-      "Remove INNEXA branding",
-      "Sin marca INNEXA",
-    ],
-    quantity_prices: [
-      "Preços por quantidade",
-      "Quantity pricing",
-      "Precios por cantidad",
-    ],
-    advanced_reports: [
-      "Relatórios avançados",
-      "Advanced reports",
-      "Informes avanzados",
-    ],
-  };
-  const index = lang === "pt" ? 0 : lang === "en" ? 1 : 2;
-  return [
-    count(p.stores, units[0]),
-    count(p.products, units[1]),
-    count(p.users, units[2]),
-    p.bytes % 1024 ** 3 === 0 && p.bytes > 0
-      ? `${p.bytes / 1024 ** 3} GB`
-      : `${Math.round(p.bytes / 1024 ** 2)} MB`,
-    "WhatsApp + QR Code",
-    ...(p.id === "free"
-      ? []
-      : [
-          ["Gestão de clientes", "Customer management", "Gestión de clientes"][
-            index
-          ],
-        ]),
-    ...(p.id === "business"
-      ? [
-          [
-            "Ranking e favoritos por cliente",
-            "Customer ranking and favourites",
-            "Ranking y favoritos por cliente",
-          ][index],
-        ]
-      : []),
-    ...p.features.map((f) => names[f]?.[index] ?? f),
+    `${value.toLocaleString(lang === "pt" ? "pt-BR" : lang)} ${unit}${value === 1 ? "" : "s"}`;
+  const perProduct = tr("por produto", "per product", "por producto");
+  const limits = [
+    count(p.stores, tr("loja", "store", "tienda")),
+    count(p.products, tr("produto", "product", "producto")),
+    count(p.photos, tr("foto", "photo", "foto")) + " " + perProduct,
+    count(p.users, tr("usuário", "user", "usuario")),
   ];
+  if (p.id === "free")
+    return [
+      ...limits,
+      tr(
+        "Catálogo ou cardápio digital",
+        "Digital catalogue or menu",
+        "Catálogo o menú digital",
+      ),
+      tr(
+        "Link personalizado e QR Code",
+        "Custom link and QR code",
+        "Enlace personalizado y código QR",
+      ),
+      tr("Carrinho de compras", "Shopping cart", "Carrito de compras"),
+      tr(
+        "Pedidos pelo WhatsApp",
+        "Orders via WhatsApp",
+        "Pedidos por WhatsApp",
+      ),
+    ];
+  const business = p.id === "business";
+  const points = [
+    business
+      ? tr("Tudo do plano Pro", "Everything in Pro", "Todo lo del plan Pro")
+      : tr(
+          "Tudo do plano Gratuito",
+          "Everything in Free",
+          "Todo lo del plan Gratis",
+        ),
+    ...limits,
+  ];
+  const add = (key: string, label: string) => {
+    if (p.features.includes(key)) points.push(label);
+  };
+  add(
+    "variants",
+    tr(
+      `${p.variants} variações`,
+      `${p.variants} variants`,
+      `${p.variants} variantes`,
+    ) +
+      " " +
+      perProduct,
+  );
+  if (business) {
+    add(
+      "quantity_prices",
+      tr("Preços por quantidade", "Quantity pricing", "Precios por cantidad"),
+    );
+    add(
+      "advanced_reports",
+      tr("Relatórios avançados", "Advanced reports", "Informes avanzados"),
+    );
+  } else {
+    add(
+      "addons",
+      tr(
+        "Adicionais e complementos",
+        "Product add-ons",
+        "Extras y complementos",
+      ),
+    );
+    add(
+      "stock",
+      tr("Controle de estoque", "Inventory control", "Control de inventario"),
+    );
+    add(
+      "customization",
+      tr(
+        "Personalização completa da vitrine",
+        "Full storefront customisation",
+        "Personalización completa de la tienda",
+      ),
+    );
+    points.push(
+      tr(
+        "Gestão e histórico de clientes",
+        "Customer management and history",
+        "Gestión e historial de clientes",
+      ),
+    );
+    add(
+      "statistics",
+      tr(
+        "Relatórios e estatísticas de vendas",
+        "Sales reports and statistics",
+        "Informes y estadísticas de ventas",
+      ),
+    );
+    add(
+      "remove_brand",
+      tr(
+        "Remoção da marca INNEXA",
+        "Remove INNEXA branding",
+        "Eliminación de la marca INNEXA",
+      ),
+    );
+  }
+  return points;
 }

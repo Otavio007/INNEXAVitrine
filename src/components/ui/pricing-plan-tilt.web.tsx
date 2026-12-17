@@ -52,25 +52,13 @@ const copy = {
 function PlanCard({
   plan,
   onSelect,
-  expanded,
 }: {
-  expanded: boolean;
   plan: PublicPlan;
   onSelect: PricingProps["onSelect"];
 }) {
   const { lang } = useLocale();
   const labels = copy[lang];
-  const points = planBulletPoints(
-    expanded
-      ? plan
-      : {
-          ...plan,
-          features: plan.features.filter(
-            (f) => f === (plan.id === "pro" ? "stock" : "advanced_reports"),
-          ),
-        },
-    lang,
-  );
+  const points = planBulletPoints(plan, lang);
   const popular = plan.id === "pro";
   const name = plan.name === "Gratuito" ? labels.free : plan.name;
   const reduce = useReducedMotion();
@@ -120,16 +108,14 @@ function PlanCard({
         </div>
         <p>{plan.price === 0 ? labels.zero : labels.billing}</p>
         <ul>
-          {(expanded ? points : [...points.slice(0, 3), points.at(-1)]).map(
-            (feature) => (
-              <li key={feature}>
-                <span>
-                  <Check size={19} strokeWidth={3.5} aria-hidden />
-                </span>
-                {feature}
-              </li>
-            ),
-          )}
+          {points.map((feature) => (
+            <li key={feature}>
+              <span>
+                <Check size={19} strokeWidth={3.5} aria-hidden />
+              </span>
+              {feature}
+            </li>
+          ))}
         </ul>
         <button type="button" onClick={() => onSelect(plan.id)}>
           {plan.price === 0 ? labels.start : labels.choose + " " + name}
@@ -146,8 +132,7 @@ function PlanCard({
 
 export function PricingPlanTilt({ plans, onSelect }: PricingProps) {
   const { c } = useTheme();
-  const { t, lang } = useLocale();
-  const [expanded, setExpanded] = React.useState(false);
+  const { t } = useLocale();
   return (
     <>
       <style>{styles}</style>
@@ -167,32 +152,9 @@ export function PricingPlanTilt({ plans, onSelect }: PricingProps) {
         }
       >
         {plans.map((plan) => (
-          <PlanCard
-            expanded={expanded}
-            key={plan.id}
-            plan={plan}
-            onSelect={onSelect}
-          />
+          <PlanCard key={plan.id} plan={plan} onSelect={onSelect} />
         ))}
       </ul>
-      <button
-        className="compare"
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {expanded
-          ? lang === "pt"
-            ? "Mostrar menos"
-            : lang === "es"
-              ? "Mostrar menos"
-              : "Show less"
-          : lang === "pt"
-            ? "Ver todos os recursos"
-            : lang === "es"
-              ? "Ver todas las funciones"
-              : "See all features"}
-      </button>
     </>
   );
 }
@@ -215,8 +177,6 @@ const styles = `
 .price-slot[data-popular=true] .price-card::after{background:linear-gradient(125deg,#103fff,#001be9)}
 .price-ribbon{position:absolute;top:22px;right:16px;border-radius:30px;padding:5px 12px;background:#deefff;color:#041cba;font-size:13px;font-weight:700}
 .home .price-card h3{font-size:26px;margin:0 0 9px}
-.home .compare{display:block;margin:20px auto 0;background:none;color:var(--brand);border:0;font:inherit;cursor:pointer;padding:8px}
-.home .compare:hover{text-decoration:underline}
 .price-card p,.price-line {color:var(--muted);font-size:13px;margin:0}
 .price-line {margin:20px 0 3px;display:flex;align-items:baseline;gap:6px}
 .price-line span {font-size:18px;font-weight:600}
