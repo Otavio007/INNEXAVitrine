@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { StorefrontWeb } from "../../ui/StorefrontWeb";
 import { LegalLinks } from "../../ui/LegalLinks";
 import React, { useEffect, useState } from "react";
 import {
@@ -96,6 +98,8 @@ function Storefront({ shop }: { shop: Shop }) {
   const { c } = useTheme();
   const compact = useCompact();
   const food = shop.segment === "food";
+  const web = Platform.OS === "web";
+  const Frame = web ? React.Fragment : Page;
   const cartEnabled = shop.cartEnabled !== false;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -280,7 +284,7 @@ function Storefront({ shop }: { shop: Shop }) {
   }
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Page>
+      <Frame>
         <Head>
           <title>
             {shop.name} — {shop.segment === "food" ? t.menu : t.catalogue}
@@ -290,105 +294,136 @@ function Storefront({ shop }: { shop: Shop }) {
             <meta name="robots" content="noindex,nofollow" />
           )}
         </Head>
-        <Row style={{ justifyContent: "space-between" }}>
-          <Pressable accessibilityRole="link" onPress={() => router.push("/")}>
-            <Txt bold size={17}>
-              innexa{" "}
-              <Txt muted size={14}>
-                / {shop.segment === "food" ? t.menu : t.catalogue}
-              </Txt>
-            </Txt>
-          </Pressable>
-          <Row style={{ marginRight: 85 }}>
-            <Pressable
-              onPress={() =>
-                setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
-              }
-            >
-              <Txt size={12} bold>
-                {lang.toUpperCase()} ↻
-              </Txt>
-            </Pressable>
-          </Row>
-        </Row>
-        {shop.demo && <Badge>{t.demoLabel}</Badge>}
-        <StoreBanner shop={shop} />
-        <Field
-          label={
-            shop.segment === "food"
-              ? lang === "pt"
-                ? "Buscar no cardápio"
-                : lang === "es"
-                  ? "Buscar en el menú"
-                  : "Search the menu"
-              : t.search
-          }
-          value={search}
-          onChangeText={setSearch}
-          placeholder="⌕"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <Row style={{ flexWrap: "nowrap" }}>
-            {["", ...categories].map((name) =>
-              shop.segment === "food" ? (
+        {web ? (
+          <StorefrontWeb
+            total={
+              quote
+                ? fmt(quote.subtotal) + (quote.hasInquiry ? " + ?" : "")
+                : undefined
+            }
+            shop={shop}
+            products={visible}
+            categories={categories}
+            category={category}
+            choose={setCategory}
+            search={search}
+            find={setSearch}
+            open={open}
+            fmt={fmt}
+            count={cart.reduce((n, l) => n + l.quantity, 0)}
+            basket={() => {
+              setBasket(true);
+              setError("");
+            }}
+          />
+        ) : (
+          <>
+            <Row style={{ justifyContent: "space-between" }}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push("/")}
+              >
+                <Txt bold size={17}>
+                  innexa{" "}
+                  <Txt muted size={14}>
+                    / {shop.segment === "food" ? t.menu : t.catalogue}
+                  </Txt>
+                </Txt>
+              </Pressable>
+              <Row style={{ marginRight: 85 }}>
                 <Pressable
-                  key={name}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: category === name }}
-                  onPress={() => setCategory(name)}
-                  style={{
-                    paddingHorizontal: 13,
-                    paddingVertical: 10,
-                    borderBottomWidth: 2,
-                    borderBottomColor:
-                      category === name ? c.primary : "transparent",
-                  }}
+                  onPress={() =>
+                    setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
+                  }
                 >
-                  <Txt
-                    size={13}
-                    bold={category === name}
-                    style={{ color: category === name ? c.primary : c.muted }}
-                  >
-                    {name || t.all}
+                  <Txt size={12} bold>
+                    {lang.toUpperCase()} ↻
                   </Txt>
                 </Pressable>
-              ) : (
-                <Button
-                  key={name}
-                  secondary={category !== name}
-                  onPress={() => setCategory(name)}
-                >
-                  {name || t.all}
-                </Button>
-              ),
+              </Row>
+            </Row>
+            {shop.demo && <Badge>{t.demoLabel}</Badge>}
+            <StoreBanner shop={shop} />
+            <Field
+              label={
+                shop.segment === "food"
+                  ? lang === "pt"
+                    ? "Buscar no cardápio"
+                    : lang === "es"
+                      ? "Buscar en el menú"
+                      : "Search the menu"
+                  : t.search
+              }
+              value={search}
+              onChangeText={setSearch}
+              placeholder="⌕"
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <Row style={{ flexWrap: "nowrap" }}>
+                {["", ...categories].map((name) =>
+                  shop.segment === "food" ? (
+                    <Pressable
+                      key={name}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: category === name }}
+                      onPress={() => setCategory(name)}
+                      style={{
+                        paddingHorizontal: 13,
+                        paddingVertical: 10,
+                        borderBottomWidth: 2,
+                        borderBottomColor:
+                          category === name ? c.primary : "transparent",
+                      }}
+                    >
+                      <Txt
+                        size={13}
+                        bold={category === name}
+                        style={{
+                          color: category === name ? c.primary : c.muted,
+                        }}
+                      >
+                        {name || t.all}
+                      </Txt>
+                    </Pressable>
+                  ) : (
+                    <Button
+                      key={name}
+                      secondary={category !== name}
+                      onPress={() => setCategory(name)}
+                    >
+                      {name || t.all}
+                    </Button>
+                  ),
+                )}
+              </Row>
+            </ScrollView>
+            <StoreProducts
+              products={visible}
+              food={shop.segment === "food"}
+              cartEnabled={cartEnabled}
+              formatPrice={fmt}
+              onOpen={open}
+            />
+            {!visible.length && <Txt muted>{t.empty}</Txt>}
+            <LegalLinks
+              credit
+              shopWhatsApp={
+                shop.demo
+                  ? undefined
+                  : whatsappLink(
+                      shop.whatsapp,
+                      "Olá! Gostaria de mais informações.",
+                    )
+              }
+            />
+            {shop.brand && (
+              <Pressable onPress={() => router.push("/")}>
+                <Txt muted size={12} style={{ textAlign: "center" }}>
+                  {t.powered} ↗
+                </Txt>
+              </Pressable>
             )}
-          </Row>
-        </ScrollView>
-        <StoreProducts
-          products={visible}
-          food={shop.segment === "food"}
-          cartEnabled={cartEnabled}
-          formatPrice={fmt}
-          onOpen={open}
-        />
-        {!visible.length && <Txt muted>{t.empty}</Txt>}
-        <LegalLinks
-          credit
-          shopWhatsApp={
-            shop.demo
-              ? undefined
-              : whatsappLink(
-                  shop.whatsapp,
-                  "Olá! Gostaria de mais informações.",
-                )
-          }
-        />
-        {shop.brand && (
-          <Pressable onPress={() => router.push("/")}>
-            <Txt muted size={12} style={{ textAlign: "center" }}>
-              {t.powered} ↗
-            </Txt>
-          </Pressable>
+          </>
         )}
         <Modal
           transparent
@@ -890,9 +925,9 @@ function Storefront({ shop }: { shop: Shop }) {
             </ScrollView>
           </View>
         </Modal>
-        <View style={{ height: 40 }} />
-      </Page>
-      {cartEnabled && (
+        {!web && <View style={{ height: 40 }} />}
+      </Frame>
+      {!web && cartEnabled && (
         <View
           testID="floating-cart"
           style={{
