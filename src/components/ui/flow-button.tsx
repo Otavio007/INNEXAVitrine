@@ -42,8 +42,8 @@ export function FlowButton({
 
 export const flowButtonStyles = `
 .flow-button {
-  --ink: #0F2942;
-  --outline: #0F294266;
+  --ink: #14213D;
+  --outline: #14213D66;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -63,13 +63,13 @@ export const flowButtonStyles = `
   cursor: pointer;
   transition: border-color .6s, border-radius .6s, color .4s, transform .2s;
 }
-.flow-button[data-dark="true"] { --ink: #DBEAFE; --outline: #DBEAFE99; }
+.flow-button[data-dark="true"] { --ink: #F4EDE0; --outline: #F4EDE099; }
 .flow-button::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: #2563EB;
+  background: #F25C54;
   clip-path: circle(0% at center);
   transition: clip-path .8s cubic-bezier(.19,1,.22,1);
 }
@@ -83,7 +83,7 @@ export const flowButtonStyles = `
 .flow-button:is(:hover,:focus-visible,:active) {
   border-color: transparent;
   border-radius: 12px;
-  color: white;
+  color: #14213D;
 }
 .flow-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .flow-button:is(:hover,:focus-visible,:active)::before { clip-path: circle(75% at center); }

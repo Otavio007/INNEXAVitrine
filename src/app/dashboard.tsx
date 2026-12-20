@@ -24,7 +24,6 @@ import {
   Notice,
   useCompact,
   useTheme,
-  BrandAreaProvider,
 } from "../ui/theme";
 import { PanelLanguage } from "../ui/PanelLanguage";
 import { useLocale, PanelLocale, type Language } from "../lib/i18n";
@@ -89,9 +88,7 @@ export default function Dashboard() {
   const [language, setLanguage] = useState<Language>();
   return (
     <PanelLocale language={language}>
-      <BrandAreaProvider value="admin">
-        <DashboardContent setLanguage={setLanguage} />
-      </BrandAreaProvider>
+      <DashboardContent setLanguage={setLanguage} />
     </PanelLocale>
   );
 }
@@ -191,7 +188,7 @@ function DashboardContent({
     ...emptyAddress,
   });
   const [published, setPublished] = useState(false);
-  const [color, setColor] = useState("#2563EB");
+  const [color, setColor] = useState("#14213D");
   const [delivery, setDelivery] = useState(false);
   const [fee, setFee] = useState("0");
   const [stockVisible, setStockVisible] = useState(false);
@@ -1259,7 +1256,7 @@ function DashboardContent({
                   setStockVisible(false);
                   setFee("0");
                   setWhatsappMessage("");
-                  setColor("#2563EB");
+                  setColor("#14213D");
                   setName("");
                   setSlug("");
                   setPhone("");
@@ -1895,6 +1892,7 @@ function DashboardContent({
                     </Txt>
                     {p.id !== org.plan_id && org.owner_id === currentUser && (
                       <Button
+                        variant={p.id === "pro" ? "coral" : "outline"}
                         disabled={busy || !billingEnabled}
                         onPress={() =>
                           p.id === "free"

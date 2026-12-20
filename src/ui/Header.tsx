@@ -41,7 +41,11 @@ export function Header({
             setLang(lang === "pt" ? "en" : lang === "en" ? "es" : "pt")
           }
         >
-          <Txt bold size={12} style={showBrand ? undefined : { color: "#fff" }}>
+          <Txt
+            bold
+            size={12}
+            style={showBrand ? undefined : { color: "#F4EDE0" }}
+          >
             {lang.toUpperCase()} ↻
           </Txt>
         </Pressable>
@@ -50,12 +54,13 @@ export function Header({
           accessibilityLabel="Toggle theme"
           onPress={toggle}
         >
-          <Txt style={showBrand ? undefined : { color: "#fff" }}>
+          <Txt style={showBrand ? undefined : { color: "#F4EDE0" }}>
             {dark ? "☀" : "◐"}
           </Txt>
         </Pressable>
-        {!small && showLogin && (
-          showSignup ? (
+        {!small &&
+          showLogin &&
+          (showSignup ? (
             <Link
               href="/auth"
               testID={dark ? "landing-login-dark" : "landing-login"}
@@ -73,8 +78,7 @@ export function Header({
             <Button secondary onPress={() => router.push("/auth")}>
               {t.login}
             </Button>
-          )
-        )}
+          ))}
         {showSignup && (
           <SignupButton onPress={() => router.push("/signup")}>
             {small ? t.start.split(" ")[0] : t.start}

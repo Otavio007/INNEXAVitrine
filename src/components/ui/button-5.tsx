@@ -9,7 +9,11 @@ export function SignupButton({
   onPress: () => void;
 }) {
   if (Platform.OS !== "web") {
-    return <Button onPress={onPress}>{children}</Button>;
+    return (
+      <Button variant="coral" onPress={onPress}>
+        {children}
+      </Button>
+    );
   }
 
   return (
@@ -29,10 +33,10 @@ export const signupButtonStyles = `
   max-width: 100%;
   min-height: 42px;
   padding: 10px 22px;
-  border: 1px solid #0F294244;
+  border: 1px solid #14213D44;
   border-radius: 100px;
-  background: white;
-  color: #0F2942;
+  background: #F25C54;
+  color: #14213D;
   font: 600 14px/1.4 system-ui, sans-serif;
   text-align: center;
   cursor: pointer;
@@ -47,8 +51,8 @@ export const signupButtonStyles = `
   display: grid;
   place-items: center;
   padding-inline: 22px;
-  background: #15803d;
-  color: white;
+  background: #14213D;
+  color: #F4EDE0;
   border-radius: 100px;
   transform: translateY(100%);
   opacity: 0;
@@ -62,7 +66,7 @@ export const signupButtonStyles = `
   opacity: 1;
   border-radius: 0;
 }
-.signup-button:focus-visible { outline: 3px solid #2563EB; outline-offset: 3px; }
+.signup-button:focus-visible { outline: 3px solid #14213D; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .signup-button span { transition: none; }
 }

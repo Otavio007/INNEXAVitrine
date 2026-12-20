@@ -186,7 +186,8 @@ const styles = `
 .price-card li+li {margin-top:9px}
 .price-card li span {display:flex;color:var(--brand)}
 .price-slot[data-popular=true] li span{color:var(--cream)}
-.price-card button{font:inherit;font-weight:700;min-height:46px;border-radius:9px;border:2px solid transparent;color:var(--navy);background:var(--coral);cursor:pointer}
+.price-card button{font:inherit;font-weight:700;min-height:46px;border-radius:9px;border:2px solid var(--ink);color:var(--ink);background:transparent;cursor:pointer}
+.price-slot[data-popular=true] button{background:var(--coral);border-color:var(--coral);color:var(--navy)}
 
 .price-card button:hover {box-shadow:0 5px 14px #14213D33}
 .price-card button:focus-visible {outline:2px solid var(--accent);outline-offset:3px}

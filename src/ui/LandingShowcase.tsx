@@ -1,5 +1,8 @@
 import { signupButtonStyles } from "../components/ui/button-5";
-import { FlowButton as Button, flowButtonStyles } from "../components/ui/flow-button";
+import {
+  FlowButton as Button,
+  flowButtonStyles,
+} from "../components/ui/flow-button";
 import React, { useState } from "react";
 import {
   Image,
@@ -19,16 +22,16 @@ const motionStyles = `
   [data-testid^="landing-login"] { transition: color 220ms ease; }
 }
 [data-testid="landing-login"]:is(:hover, :focus-visible) {
-  color: #2563EB !important;
+  color: #14213D !important;
 }
 [data-testid="landing-login-dark"]:is(:hover, :focus-visible) {
-  color: #93C5FD !important;
+  color: #F4EDE0 !important;
 }
 [data-testid^="showcase-phone-"] { transition: transform 220ms ease; }
 [data-testid="showcase-phone-catalogue"] { transform: rotate(-5deg); }
 [data-testid="showcase-phone-menu"] { transform: rotate(5deg); }
 [data-testid^="showcase-phone-"]:focus-visible,
-[data-testid="admin-preview-open"]:focus-visible { outline: 2px solid #2563EB; outline-offset: 5px; }
+[data-testid="admin-preview-open"]:focus-visible { outline: 2px solid #14213D; outline-offset: 5px; }
 @media (hover: hover) and (pointer: fine) {
   [data-testid="showcase-phone-catalogue"]:hover { transform: translateY(-5px) rotate(-3deg); }
   [data-testid="showcase-phone-menu"]:hover { transform: translateY(-5px) rotate(3deg); }
@@ -100,7 +103,7 @@ export function LandingPhones() {
                 style={{
                   width: phoneWidth,
                   borderRadius: 27,
-                  backgroundColor: "#0F2942",
+                  backgroundColor: "#14213D",
                   borderWidth: 1,
                   borderColor: "#40516a",
                   padding: 5,
@@ -108,7 +111,7 @@ export function LandingPhones() {
               >
                 <View
                   style={{
-                    backgroundColor: "#FFFFFF",
+                    backgroundColor: "#F4EDE0",
                     borderRadius: 22,
                     overflow: "hidden",
                     paddingTop: 14,
@@ -123,7 +126,7 @@ export function LandingPhones() {
                       width: 42,
                       height: 6,
                       borderRadius: 6,
-                      backgroundColor: "#0F2942",
+                      backgroundColor: "#14213D",
                     }}
                   />
                   <Image
@@ -306,7 +309,7 @@ export function LandingAdminPreview() {
                 style={{
                   overflow: "hidden",
                   borderRadius: 5,
-                  backgroundColor: "#FFFFFF",
+                  backgroundColor: "#F4EDE0",
                 }}
               >
                 <Image
@@ -319,7 +322,7 @@ export function LandingAdminPreview() {
               <View
                 style={{ position: "absolute", bottom: 5, alignSelf: "center" }}
               >
-                <Txt size={9} style={{ color: "#DBEAFE" }}>
+                <Txt size={9} style={{ color: "#F4EDE0" }}>
                   innexa
                 </Txt>
               </View>
@@ -390,7 +393,7 @@ export function LandingAdminPreview() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "#0F2942cc",
+            backgroundColor: "#14213Dcc",
             alignItems: "center",
             justifyContent: "center",
             padding: compact ? 16 : 32,

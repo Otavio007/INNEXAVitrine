@@ -20,7 +20,12 @@ export function PricingPlanTilt({ plans, onSelect }: PricingProps) {
           {planBulletPoints(plan, lang).map((feature) => (
             <Txt key={feature}>✓ {feature}</Txt>
           ))}
-          <Button onPress={() => onSelect(plan.id)}>{t.start}</Button>
+          <Button
+            variant={plan.id === "pro" ? "coral" : "outline"}
+            onPress={() => onSelect(plan.id)}
+          >
+            {t.start}
+          </Button>
         </Card>
       ))}
     </Row>

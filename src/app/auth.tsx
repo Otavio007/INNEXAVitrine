@@ -195,8 +195,8 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
       >
         <Defs>
           <LinearGradient id="authBlue" x1="0%" y1="0%" x2="100%" y2="80%">
-            <Stop offset="0%" stopColor={brand.blue} />
-            <Stop offset="46%" stopColor="#1849A2" />
+            <Stop offset="0%" stopColor={brand.deep} />
+            <Stop offset="46%" stopColor="#304363" />
             <Stop offset="78%" stopColor={brand.deep} />
             <Stop offset="100%" stopColor={brand.graphite} />
           </LinearGradient>
@@ -246,10 +246,10 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                 <Txt
                   size={32}
                   bold
-                  style={{ color: "#fff", letterSpacing: -1 }}
+                  style={{ color: brand.cream, letterSpacing: -1 }}
                 >
                   Vitrine
-                  <Txt size={32} style={{ color: brand.pale }}>
+                  <Txt size={32} style={{ color: brand.coral }}>
                     {" "}
                     Digital
                   </Txt>
@@ -352,11 +352,12 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
             <Notice message={error} error />
             <Notice message={msg} />
             <Button
+              variant="coral"
               style={
                 login
                   ? {
                       width: "100%",
-                      backgroundColor: brand.blue,
+
                       opacity: busy ? 0.7 : 1,
                     }
                   : undefined
@@ -423,10 +424,10 @@ export default function Auth({ initialMode }: { initialMode?: string }) {
                       )
                     }
                   >
-                    <Txt style={{ color: "#fff" }}>{t.signup}</Txt>
+                    <Txt style={{ color: brand.cream }}>{t.signup}</Txt>
                   </Pressable>
                   <Pressable onPress={() => setMode("forgot")}>
-                    <Txt style={{ color: "#fff" }}>{t.forgot}</Txt>
+                    <Txt style={{ color: brand.cream }}>{t.forgot}</Txt>
                   </Pressable>
                 </>
               )}

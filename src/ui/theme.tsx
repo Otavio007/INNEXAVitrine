@@ -32,30 +32,23 @@ export function StoreTheme({
   );
 }
 export const brand = {
-  deep: "#0F2942",
-  blue: "#2563EB",
-  pale: "#DBEAFE",
-  white: "#FFFFFF",
-  graphite: "#1E293B",
+  deep: "#14213D",
+  cream: "#F4EDE0",
+  coral: "#F25C54",
+  graphite: "#202F4B",
 };
 export const colors = {
-  bg: "#F4F8FF",
-  surface: brand.white,
+  bg: brand.cream,
+  surface: brand.cream,
   ink: brand.deep,
-  muted: "#46586D",
-  border: brand.pale,
-  primary: brand.blue,
-  accent: brand.blue,
-  light: brand.pale,
+  muted: "#474E5C",
+  border: "#D2C9BA",
+  primary: brand.deep,
+  accent: brand.deep,
+  light: "#E6DCCE",
   green: "#148266",
   danger: "#b91c1c",
 };
-const BrandArea = createContext<"landing" | "admin" | null>(null);
-export const BrandAreaProvider = BrandArea.Provider;
-const navy = "#14213D";
-const cream = "#F4EDE0";
-const coral = "#F25C54";
-
 const ThemeContext = createContext({ dark: false, toggle: () => {} });
 export function ThemeProvider({ children }: React.PropsWithChildren) {
   const [dark, setDark] = useState(false);
@@ -71,7 +64,7 @@ export function useTheme(): React.ContextType<typeof ThemeContext> & {
 } {
   const t = useContext(ThemeContext);
   const palette = useContext(StoreColors);
-  const area = useContext(BrandArea);
+
   if (palette)
     return {
       ...t,
@@ -87,36 +80,20 @@ export function useTheme(): React.ContextType<typeof ThemeContext> & {
         light: palette.buttons + "16",
       },
     };
-  if (area) {
-    const primary = area === "landing" ? coral : t.dark ? cream : navy;
-    return {
-      ...t,
-      primaryText: primary === navy ? cream : navy,
-      c: {
-        ...colors,
-        primary,
-        bg: t.dark ? navy : cream,
-        surface: t.dark ? "#202F4B" : cream,
-        ink: t.dark ? cream : navy,
-        muted: t.dark ? "#D3CFC7" : "#474E5C",
-        accent: t.dark ? cream : navy,
-        border: t.dark ? "#536078" : "#D2C9BA",
-        light: t.dark ? "#33435F" : "#E6DCCE",
-      },
-    };
-  }
   return {
     ...t,
+    primaryText: t.dark ? brand.deep : brand.cream,
     c: t.dark
       ? {
           ...colors,
           bg: brand.deep,
           surface: brand.graphite,
-          ink: brand.white,
-          accent: brand.pale,
-          muted: "#BFCEE1",
-          border: "#405877",
-          light: "#25456A",
+          ink: brand.cream,
+          primary: brand.cream,
+          accent: brand.cream,
+          muted: "#D3CFC7",
+          border: "#536078",
+          light: "#33435F",
         }
       : colors,
   };
@@ -155,12 +132,14 @@ export function Txt({
 export function Button({
   children,
   onPress,
+  variant,
   secondary = false,
   danger = false,
   disabled = false,
   style,
 }: React.PropsWithChildren<{
   onPress: () => void;
+  variant?: "outline" | "coral";
   secondary?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -189,6 +168,12 @@ export function Button({
           alignItems: "center",
           justifyContent: "center",
         },
+        variant === "outline" && {
+          backgroundColor: "transparent",
+          borderColor: c.ink,
+          borderWidth: 2,
+        },
+        variant === "coral" && { backgroundColor: brand.coral },
         style,
       ]}
     >
@@ -196,11 +181,16 @@ export function Button({
         size={13}
         bold
         style={{
-          color: danger
-            ? readableOn(colors.danger)
-            : secondary
-              ? c.accent
-              : (primaryText ?? readableOn(c.primary)),
+          color:
+            variant === "outline"
+              ? c.ink
+              : variant === "coral"
+                ? brand.deep
+                : danger
+                  ? readableOn(colors.danger)
+                  : secondary
+                    ? c.accent
+                    : (primaryText ?? readableOn(c.primary)),
         }}
       >
         {children}
@@ -230,7 +220,7 @@ export function Field({
       <Txt
         size={12}
         bold
-        style={onDarkBackground ? { color: "#fff" } : undefined}
+        style={onDarkBackground ? { color: brand.cream } : undefined}
       >
         {label}
       </Txt>
@@ -252,9 +242,9 @@ export function Field({
             width: "100%",
           },
           onDarkBackground && {
-            backgroundColor: "#f7f8fa",
+            backgroundColor: brand.cream,
             color: brand.graphite,
-            borderColor: "#f7f8fa",
+            borderColor: brand.cream,
           },
           props.style,
         ]}
