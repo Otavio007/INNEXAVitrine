@@ -50,6 +50,12 @@ export const colors = {
   green: "#148266",
   danger: "#b91c1c",
 };
+const BrandArea = createContext<"landing" | "admin" | null>(null);
+export const BrandAreaProvider = BrandArea.Provider;
+const navy = "#14213D";
+const cream = "#F4EDE0";
+const coral = "#F25C54";
+
 const ThemeContext = createContext({ dark: false, toggle: () => {} });
 export function ThemeProvider({ children }: React.PropsWithChildren) {
   const [dark, setDark] = useState(false);
@@ -59,9 +65,13 @@ export function ThemeProvider({ children }: React.PropsWithChildren) {
     </ThemeContext.Provider>
   );
 }
-export function useTheme() {
+export function useTheme(): React.ContextType<typeof ThemeContext> & {
+  c: typeof colors;
+  primaryText?: string;
+} {
   const t = useContext(ThemeContext);
   const palette = useContext(StoreColors);
+  const area = useContext(BrandArea);
   if (palette)
     return {
       ...t,
@@ -77,6 +87,24 @@ export function useTheme() {
         light: palette.buttons + "16",
       },
     };
+  if (area) {
+    const primary = area === "landing" ? coral : t.dark ? cream : navy;
+    return {
+      ...t,
+      primaryText: primary === navy ? cream : navy,
+      c: {
+        ...colors,
+        primary,
+        bg: t.dark ? navy : cream,
+        surface: t.dark ? "#202F4B" : cream,
+        ink: t.dark ? cream : navy,
+        muted: t.dark ? "#D3CFC7" : "#474E5C",
+        accent: t.dark ? cream : navy,
+        border: t.dark ? "#536078" : "#D2C9BA",
+        light: t.dark ? "#33435F" : "#E6DCCE",
+      },
+    };
+  }
   return {
     ...t,
     c: t.dark
@@ -138,7 +166,7 @@ export function Button({
   disabled?: boolean;
   style?: ViewStyle;
 }>) {
-  const { c } = useTheme();
+  const { c, primaryText } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -172,7 +200,7 @@ export function Button({
             ? readableOn(colors.danger)
             : secondary
               ? c.accent
-              : readableOn(c.primary),
+              : (primaryText ?? readableOn(c.primary)),
         }}
       >
         {children}

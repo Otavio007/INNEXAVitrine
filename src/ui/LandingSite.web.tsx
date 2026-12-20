@@ -97,7 +97,7 @@ function PhonePreview({ label }: { label: string }) {
         <svg viewBox="0 0 600 450" preserveAspectRatio="none">
           <path
             d="M410 -100 C850 260 8 60 50 431"
-            stroke="#0622ff"
+            stroke="var(--navy)"
             fill="none"
             strokeWidth="83"
           />

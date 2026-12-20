@@ -24,6 +24,7 @@ import {
   Notice,
   useCompact,
   useTheme,
+  BrandAreaProvider,
 } from "../ui/theme";
 import { PanelLanguage } from "../ui/PanelLanguage";
 import { useLocale, PanelLocale, type Language } from "../lib/i18n";
@@ -88,7 +89,9 @@ export default function Dashboard() {
   const [language, setLanguage] = useState<Language>();
   return (
     <PanelLocale language={language}>
-      <DashboardContent setLanguage={setLanguage} />
+      <BrandAreaProvider value="admin">
+        <DashboardContent setLanguage={setLanguage} />
+      </BrandAreaProvider>
     </PanelLocale>
   );
 }
@@ -2076,7 +2079,7 @@ function DashboardContent({
         <View
           style={{
             flex: 1,
-            backgroundColor: "#0F294299",
+            backgroundColor: "#14213D99",
             alignItems: "center",
             justifyContent: "center",
             padding: 20,

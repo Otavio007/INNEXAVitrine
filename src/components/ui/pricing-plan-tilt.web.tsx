@@ -68,7 +68,7 @@ function PlanCard({
   const rotateY = useTransform(x, [-1, 1], [-8, 8]);
   const gx = useTransform(x, [-1, 1], ["0%", "100%"]);
   const gy = useTransform(y, [-1, 1], ["0%", "100%"]);
-  const glare = useMotionTemplate`radial-gradient(200px circle at ${gx} ${gy}, #ffffff35, transparent 80%)`;
+  const glare = useMotionTemplate`radial-gradient(200px circle at ${gx} ${gy}, #F4EDE020, transparent 80%)`;
   const amount = (plan.price / 100).toLocaleString(
     lang === "pt" ? "pt-BR" : lang,
     { minimumFractionDigits: 2, maximumFractionDigits: 2 },
@@ -170,12 +170,12 @@ const styles = `
 .price-card {
   position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column;
   flex:1; padding:24px; color:var(--ink); background:var(--line); border-radius:18px;
-  box-shadow:0 6px 18px #0f294209;
+  box-shadow:0 6px 18px #14213D09;
 }
 .price-card::after {content:"";position:absolute;inset:1px;background:var(--surface);border-radius:17px;z-index:-1}
-.price-slot[data-popular=true] .price-card{--ink:white;--muted:#eef4ff;--line:#ffffff55;background:#062aff;color:white}
-.price-slot[data-popular=true] .price-card::after{background:linear-gradient(125deg,#103fff,#001be9)}
-.price-ribbon{position:absolute;top:22px;right:16px;border-radius:30px;padding:5px 12px;background:#deefff;color:#041cba;font-size:13px;font-weight:700}
+.price-slot[data-popular=true] .price-card{--ink:var(--cream);--muted:var(--cream);--line:#F4EDE055;background:var(--navy);color:var(--cream)}
+.price-slot[data-popular=true] .price-card::after{background:var(--navy)}
+.price-ribbon{position:absolute;top:22px;right:16px;border-radius:30px;padding:5px 12px;background:var(--cream);color:var(--navy);font-size:13px;font-weight:700}
 .home .price-card h3{font-size:26px;margin:0 0 9px}
 .price-card p,.price-line {color:var(--muted);font-size:13px;margin:0}
 .price-line {margin:20px 0 3px;display:flex;align-items:baseline;gap:6px}
@@ -185,10 +185,10 @@ const styles = `
 .price-card li {display:flex;align-items:center;gap:9px;font-size:16px}
 .price-card li+li {margin-top:9px}
 .price-card li span {display:flex;color:var(--brand)}
-.price-slot[data-popular=true] li span{color:white}
-.price-card button{font:inherit;font-weight:700;min-height:46px;border-radius:9px;border:2px solid var(--brand);color:var(--brand);background:transparent;cursor:pointer}
-.price-slot[data-popular=true] button {background:white;color:#0424ee;border-color:transparent}
-.price-card button:hover {border-color:var(--accent)}
+.price-slot[data-popular=true] li span{color:var(--cream)}
+.price-card button{font:inherit;font-weight:700;min-height:46px;border-radius:9px;border:2px solid transparent;color:var(--navy);background:var(--coral);cursor:pointer}
+
+.price-card button:hover {box-shadow:0 5px 14px #14213D33}
 .price-card button:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .price-glare {position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:soft-light}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
