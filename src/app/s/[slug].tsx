@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { validGoogleLink } from "../../domain/googleReviews";
 import { StorefrontWeb } from "../../ui/StorefrontWeb";
 import { LegalLinks } from "../../ui/LegalLinks";
 import React, { useEffect, useState } from "react";
@@ -131,6 +132,16 @@ function Storefront({ shop }: { shop: Shop }) {
   const web = Platform.OS === "web";
   const Frame = web ? React.Fragment : Page;
   const cartEnabled = shop.cartEnabled !== false;
+  const links = shop.demo ? null : shop.google;
+  const trReview = (pt: string, en: string, es: string) =>
+    lang === "pt" ? pt : lang === "es" ? es : en;
+  function reviewButton(url: string | undefined, label: string) {
+    return validGoogleLink(url) ? (
+      <Button secondary onPress={() => Linking.openURL(url)}>
+        {label} ↗
+      </Button>
+    ) : null;
+  }
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -374,6 +385,22 @@ function Storefront({ shop }: { shop: Shop }) {
             </Row>
             {shop.demo && <Badge>{t.demoLabel}</Badge>}
             <StoreBanner shop={shop} />
+            {(links?.profile || links?.review) && (
+              <Row>
+                {reviewButton(
+                  links.profile,
+                  trReview("Ver avaliações", "View reviews", "Ver reseñas"),
+                )}
+                {reviewButton(
+                  links.review,
+                  trReview(
+                    "Avaliar no Google",
+                    "Review on Google",
+                    "Valorar en Google",
+                  ),
+                )}
+              </Row>
+            )}
             <Field
               label={
                 shop.segment === "food"
@@ -942,9 +969,30 @@ function Storefront({ shop }: { shop: Shop }) {
                   <Notice message={error} error />
                   <Notice message={notice} />
                   {wa ? (
-                    <Button onPress={() => Linking.openURL(wa)}>
-                      {t.openWhatsapp} ↗
-                    </Button>
+                    <>
+                      <Button onPress={() => Linking.openURL(wa)}>
+                        {t.openWhatsapp} ↗
+                      </Button>
+                      {validGoogleLink(links?.afterOrder) && (
+                        <View style={{ gap: 6 }}>
+                          <Txt muted size={13}>
+                            {trReview(
+                              "Como foi sua experiência? Se quiser, deixe uma avaliação no Google.",
+                              "How was your experience? You can leave a review on Google.",
+                              "¿Cómo fue tu experiencia? Si quieres, deja una reseña en Google.",
+                            )}
+                          </Txt>
+                          {reviewButton(
+                            links.afterOrder,
+                            trReview(
+                              "Avaliar no Google",
+                              "Review on Google",
+                              "Valorar en Google",
+                            ),
+                          )}
+                        </View>
+                      )}
+                    </>
                   ) : (
                     <Button disabled={busy} onPress={submit}>
                       {busy ? t.loading : shop.demo ? t.simulate : t.continue} →

@@ -1,3 +1,4 @@
+import { validGoogleLink } from "../domain/googleReviews";
 import React, { useState, useEffect } from "react";
 import {
   Coffee,
@@ -275,6 +276,35 @@ export function StorefrontWeb({
               : tr("Compartilhar", "Share", "Compartir")}
           </button>
         </div>
+        {!shop.demo &&
+          (validGoogleLink(shop.google?.profile) ||
+            validGoogleLink(shop.google?.review)) && (
+            <div className="iv-reviews">
+              {validGoogleLink(shop.google?.profile) && (
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={shop.google.profile}
+                >
+                  ☆ {tr("Ver avaliações", "View reviews", "Ver reseñas")} ↗
+                </a>
+              )}
+              {validGoogleLink(shop.google?.review) && (
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={shop.google.review}
+                >
+                  {tr(
+                    "Avaliar no Google",
+                    "Review on Google",
+                    "Valorar en Google",
+                  )}{" "}
+                  ↗
+                </a>
+              )}
+            </div>
+          )}
         <div className="iv-tools">
           <nav aria-label={tr("Categorias", "Categories", "Categorías")}>
             {["", ...categories.filter(Boolean)].map((k) => (

@@ -2,6 +2,41 @@ import { useLocale } from "./i18n";
 
 // Portuguese source text maps to English and Spanish labels.
 const translations: Record<string, readonly [string, string]> = {
+  "Avaliações do Google": ["Google reviews", "Reseñas de Google"],
+
+  "Link do perfil no Google Maps": [
+    "Google Maps profile link",
+    "Enlace del perfil en Google Maps",
+  ],
+  "Link para escrever uma avaliação": [
+    "Link to write a review",
+    "Enlace para escribir una reseña",
+  ],
+  "Mostrar “Ver avaliações”": ["Show “View reviews”", "Mostrar «Ver reseñas»"],
+  "Mostrar “Avaliar no Google”": [
+    "Show “Review on Google”",
+    "Mostrar «Valorar en Google»",
+  ],
+  "Convidar a avaliar após o pedido": [
+    "Invite customers to review after ordering",
+    "Invitar a valorar después del pedido",
+  ],
+  "Copie o link de compartilhamento do Google Maps e o link para pedir avaliações do Perfil da Empresa. Preencha apenas os links que for usar.":
+    [
+      "Copy the share link from Google Maps and the review link from your Business Profile. Only fill in the links you need.",
+      "Copia el enlace para compartir de Google Maps y el enlace para solicitar reseñas del Perfil de Empresa. Rellena solo los que necesites.",
+    ],
+  "Confira os links do Google e preencha os necessários para as opções marcadas.":
+    [
+      "Check your Google links and provide the ones required for the selected options.",
+      "Revisa los enlaces de Google y completa los necesarios para las opciones marcadas.",
+    ],
+
+  "O convite aparece na confirmação do pedido quando o carrinho está habilitado.":
+    [
+      "The invitation appears on the order confirmation when the cart is enabled.",
+      "La invitación aparece en la confirmación del pedido cuando el carrito está habilitado.",
+    ],
   Clientes: ["Customers", "Clientes"],
   "Exigir telefone no pedido": ["Require phone number", "Exigir teléfono"],
   "Visualizar clientes": ["View customers", "Ver clientes"],

@@ -1,6 +1,7 @@
 import type { Product } from "../domain/commerce";
 import type { StorePalette } from "../domain/appearance";
 export type Shop = {
+  google?: import("../domain/googleReviews").ReviewLinks | null;
   id: string;
   name: string;
   slug: string;

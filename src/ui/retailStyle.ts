@@ -38,6 +38,8 @@ export const retailStyle = `
 .iv-dots button[aria-pressed=true]:after{opacity:1}
 .iv-meta,.iv-tools,.iv-catalog footer{justify-content:space-between;gap:14px;margin:0 5px}
 .iv-meta{border-bottom:1px solid var(--line);min-height:46px;font-size:15px;padding:4px 0}
+.iv-reviews{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.iv-catalog .iv-reviews a{border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:600;border-radius:18px;padding:8px 12px}
 .iv-meta>div{display:grid;gap:5px}
 .iv-meta span,.iv-meta button{gap:12px}
 .iv-meta button{white-space:nowrap;min-height:38px}

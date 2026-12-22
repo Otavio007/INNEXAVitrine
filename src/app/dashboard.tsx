@@ -1,4 +1,5 @@
 import { usePanelCopy } from "../lib/panelCopy";
+import { emptyReviews, validReviews } from "../domain/googleReviews";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -200,6 +201,7 @@ function DashboardContent({
   const [storeLocale, setStoreLocale] = useState("pt-BR");
   const [instagram, setInstagram] = useState("");
   const [pickup, setPickup] = useState(true);
+  const [google, setGoogle] = useState(emptyReviews);
   const [phoneRequired, setPhoneRequired] = useState(false);
   const [cartEnabled, setCartEnabled] = useState(true);
   const [showPrices, setShowPrices] = useState(true);
@@ -222,6 +224,11 @@ function DashboardContent({
       (membership?.active !== false &&
         membership?.permissions?.includes(permission) &&
         membership?.store_ids?.includes(shop)),
+    );
+  const googleEnabled =
+    (org?.plan_id === "pro" || org?.plan_id === "business") &&
+    shops.some(
+      (s) => typeof s.store_settings?.google_show_profile === "boolean",
     );
   const contactsReady = shops.some(
     (s) => typeof s.store_settings?.phone_required === "boolean",
@@ -475,6 +482,14 @@ function DashboardContent({
     setInstagram(selected.instagram ?? "");
     setPickup(selected.store_settings?.pickup ?? true);
     setPhoneRequired(!!selected.store_settings?.phone_required);
+    const cfg = selected.store_settings;
+    setGoogle({
+      profile: cfg?.google_profile_url ?? "",
+      review: cfg?.google_review_url ?? "",
+      showProfile: !!cfg?.google_show_profile,
+      showReview: !!cfg?.google_show_review,
+      afterOrder: !!cfg?.google_after_order,
+    });
     setCartEnabled(selected.store_settings?.cart_enabled ?? true);
     setShowPrices(selected.store_settings?.show_prices ?? true);
     setHours(selected.store_settings?.hours ?? {});
@@ -545,6 +560,19 @@ function DashboardContent({
     }, tr("Sua loja foi criada. Cadastre os produtos e publique quando estiver pronta."));
   }
   async function saveStore() {
+    const reviewSettings = {
+      ...google,
+      profile: google.profile.trim(),
+      review: google.review.trim(),
+    };
+    if (googleEnabled && !validReviews(reviewSettings)) {
+      setError(
+        tr(
+          "Confira os links do Google e preencha os necessários para as opções marcadas.",
+        ),
+      );
+      return;
+    }
     if (segment !== "food" && !pickup && !delivery) {
       setError(tr("Ative entrega ou retirada."));
       return;
@@ -580,6 +608,7 @@ function DashboardContent({
           settings: {
             show_prices: showPrices,
             phone_required: phoneRequired,
+            ...(googleEnabled ? { google: reviewSettings } : {}),
             cart_enabled: cartEnabled,
             show_stock: stockVisible,
             delivery,
@@ -1251,6 +1280,7 @@ function DashboardContent({
                   setDelivery(false);
                   setPickup(true);
                   setPhoneRequired(false);
+                  setGoogle(emptyReviews);
                   setCartEnabled(true);
                   setShowPrices(true);
                   setStockVisible(false);
@@ -1396,6 +1426,68 @@ function DashboardContent({
                     {newStore ? t.newStore : tr("Configurar loja")}
                   </Txt>
                   {storeForm}
+                  {googleEnabled && (
+                    <View style={{ gap: 8 }}>
+                      <Txt bold>{tr("Avaliações do Google")}</Txt>
+                      <Txt muted size={12}>
+                        {tr(
+                          "Copie o link de compartilhamento do Google Maps e o link para pedir avaliações do Perfil da Empresa. Preencha apenas os links que for usar.",
+                        )}
+                      </Txt>
+                      <Row>
+                        <Field
+                          label={tr("Link do perfil no Google Maps")}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType="url"
+                          maxLength={2048}
+                          value={google.profile}
+                          onChangeText={(profile) =>
+                            setGoogle((g) => ({ ...g, profile }))
+                          }
+                        />
+                        <Field
+                          label={tr("Link para escrever uma avaliação")}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType="url"
+                          maxLength={2048}
+                          value={google.review}
+                          onChangeText={(review) =>
+                            setGoogle((g) => ({ ...g, review }))
+                          }
+                        />
+                      </Row>
+                      <Row>
+                        <Checkbox
+                          label={tr("Mostrar “Ver avaliações”")}
+                          checked={google.showProfile}
+                          onChange={(showProfile) =>
+                            setGoogle((g) => ({ ...g, showProfile }))
+                          }
+                        />
+                        <Checkbox
+                          label={tr("Mostrar “Avaliar no Google”")}
+                          checked={google.showReview}
+                          onChange={(showReview) =>
+                            setGoogle((g) => ({ ...g, showReview }))
+                          }
+                        />
+                        <Checkbox
+                          label={tr("Convidar a avaliar após o pedido")}
+                          checked={google.afterOrder}
+                          onChange={(afterOrder) =>
+                            setGoogle((g) => ({ ...g, afterOrder }))
+                          }
+                        />
+                      </Row>
+                      <Txt muted size={12}>
+                        {tr(
+                          "O convite aparece na confirmação do pedido quando o carrinho está habilitado.",
+                        )}
+                      </Txt>
+                    </View>
+                  )}
                   {!newStore && (
                     <>
                       <Field
