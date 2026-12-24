@@ -27,6 +27,7 @@ import {
   useTheme,
 } from "../ui/theme";
 import { PanelLanguage } from "../ui/PanelLanguage";
+import { MobileNavigation } from "../ui/MobileNavigation";
 import { useLocale, PanelLocale, type Language } from "../lib/i18n";
 import { money } from "../domain/commerce";
 import {
@@ -112,6 +113,11 @@ function DashboardContent({
     money(value, currency, lang === "pt" ? "pt-BR" : lang);
   const { c, toggle } = useTheme();
   const compact = useCompact();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (!compact) setMenuOpen(false);
+  }, [compact]);
   const [loading, setLoading] = useState(true);
   const { plan: requestedPlan } = useLocalSearchParams<{ plan?: string }>();
   const selectedPlan =
@@ -808,10 +814,12 @@ function DashboardContent({
       accessibilityRole="button"
       accessibilityState={{ selected: tab === id }}
       onPress={() => {
+        setMenuOpen(false);
         if (id === "support") {
           void Linking.openURL(`https://wa.me/${SUPPORT_PHONE}`);
           return;
         }
+        if (compact) pageRef.current?.scrollTo({ y: 0, animated: false });
         setTab(id);
         setStoreEditorOpen(false);
         setNewStore(false);
@@ -823,6 +831,7 @@ function DashboardContent({
         alignItems: "center",
         gap: 9,
         paddingVertical: 10,
+        minHeight: compact ? 44 : undefined,
         paddingHorizontal: 12,
         borderRadius: 10,
         backgroundColor: tab === id ? c.light : "transparent",
@@ -850,6 +859,44 @@ function DashboardContent({
       ).length,
     ],
   ] as const;
+  const logo = (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => {
+        setMenuOpen(false);
+        router.push("/");
+      }}
+    >
+      <Txt size={compact ? 20 : 23} bold>
+        innexa <Txt style={{ color: c.accent }}>vitrine</Txt>
+      </Txt>
+    </Pressable>
+  );
+  const accountActions = (
+    <Row
+      style={
+        compact
+          ? { justifyContent: "space-between", paddingHorizontal: 12 }
+          : undefined
+      }
+    >
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={toggle}>
+        <Txt muted>{tr("◐ Tema")}</Txt>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={() => {
+          setMenuOpen(false);
+          void db()
+            .auth.signOut()
+            .then(() => router.replace("/auth"));
+        }}
+      >
+        <Txt muted>{t.logout}</Txt>
+      </Pressable>
+    </Row>
+  );
   const dashboard = (
     <View
       style={{
@@ -858,58 +905,67 @@ function DashboardContent({
         flexDirection: compact ? "column" : "row",
       }}
     >
-      <View
-        style={{
-          width: compact ? "100%" : 238,
-          backgroundColor: c.surface,
-          borderRightWidth: 1,
-          borderColor: c.border,
-          padding: 20,
-          gap: compact ? 12 : 18,
-          minHeight: 0,
-        }}
-      >
-        <Pressable onPress={() => router.push("/")}>
-          <Txt size={23} bold>
-            innexa <Txt style={{ color: c.accent }}>vitrine</Txt>
-          </Txt>
-        </Pressable>
-        <Row style={{ justifyContent: "space-between" }}>
-          <Badge>{tr(currentPlan?.name ?? org.plan_id)}</Badge>
-          {languagePicker}
-        </Row>
-        <ScrollView
-          horizontal={compact}
-          showsHorizontalScrollIndicator={false}
-          style={compact ? { flexGrow: 0 } : { flex: 1, minHeight: 0 }}
+      {compact ? (
+        <MobileNavigation
+          open={menuOpen}
+          setOpen={setMenuOpen}
+          logo={logo}
+          plan={<Badge>{tr(currentPlan?.name ?? org.plan_id)}</Badge>}
         >
-          <View style={{ flexDirection: compact ? "row" : "column", gap: 8 }}>
-            {nav.map(navItem)}
-          </View>
-        </ScrollView>
-        <View
-          style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: 8 }}
-        >
-          <View style={{ flexDirection: compact ? "row" : "column", gap: 4 }}>
+          {nav.map(navItem)}
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderColor: c.border,
+              paddingTop: 8,
+              marginTop: 8,
+              gap: 3,
+            }}
+          >
             {footerNav.map(navItem)}
           </View>
-        </View>
-        <Row>
-          <Pressable onPress={toggle}>
-            <Txt muted>{tr("◐ Tema")}</Txt>
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              db()
-                .auth.signOut()
-                .then(() => router.replace("/auth"))
-            }
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderColor: c.border,
+              paddingTop: 14,
+              marginTop: 10,
+              gap: 22,
+            }}
           >
-            <Txt muted>{t.logout}</Txt>
-          </Pressable>
-        </Row>
-      </View>
-      <Page>
+            <View style={{ paddingHorizontal: 12 }}>{languagePicker}</View>
+            {accountActions}
+          </View>
+        </MobileNavigation>
+      ) : (
+        <View
+          style={{
+            width: 238,
+            backgroundColor: c.surface,
+            borderRightWidth: 1,
+            borderColor: c.border,
+            padding: 20,
+            gap: 18,
+            minHeight: 0,
+          }}
+        >
+          {logo}
+          <Row style={{ justifyContent: "space-between" }}>
+            <Badge>{tr(currentPlan?.name ?? org.plan_id)}</Badge>
+            {languagePicker}
+          </Row>
+          <ScrollView style={{ flex: 1, minHeight: 0 }}>
+            <View style={{ gap: 8 }}>{nav.map(navItem)}</View>
+          </ScrollView>
+          <View
+            style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: 8 }}
+          >
+            <View style={{ gap: 4 }}>{footerNav.map(navItem)}</View>
+          </View>
+          {accountActions}
+        </View>
+      )}
+      <Page scrollRef={pageRef}>
         <Row style={{ justifyContent: "space-between" }}>
           <View>
             <Txt muted size={12}>
